@@ -1,0 +1,2343 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>K.I.T.T. Voice Box – LED Display</title>
+    <style>
+      /* =====================================================================
+       Design-Variablen & Farb-/Glühprofile
+       ===================================================================== */
+      :root {
+        --bg-page: #050505;
+        --panel-bg: #0f0f11;
+        --panel-border: #232328;
+        --text-main: #e8e8ec;
+        --text-muted: #9a9aa6;
+        --accent: #e84632;
+        --accent-hover: #ff5a45;
+
+        /* Profil: Klassisches K.I.T.T.-Rot (Standard) */
+        --led-off-base: #2a0806;
+        --led-off-core: #3c0d0a;
+        --led-on-edge: #d92f1c;
+        --led-on-mid: #ff4e36;
+        --led-on-core: #ff7a60;
+        --led-glow-color: rgba(255, 65, 40, 0.78);
+        --led-glow-soft: rgba(255, 45, 25, 0.38);
+        --bezel-glow: rgba(255, 45, 25, 0.16);
+        --bezel-tint-1: rgba(70, 12, 8, 0.92);
+        --bezel-tint-2: rgba(32, 6, 5, 0.96);
+        --standby-dim: 0.16;
+        --glow-strength: 1;
+      }
+
+      /* Profil: Nachtmodus (gedimmt) */
+      [data-profile='night'] {
+        --led-off-base: #190504;
+        --led-off-core: #240705;
+        --led-on-edge: #8e1e12;
+        --led-on-mid: #b82f1f;
+        --led-on-core: #d44a35;
+        --led-glow-color: rgba(210, 45, 28, 0.45);
+        --led-glow-soft: rgba(160, 25, 15, 0.2);
+        --bezel-glow: rgba(180, 30, 18, 0.08);
+        --bezel-tint-1: rgba(42, 7, 5, 0.94);
+        --bezel-tint-2: rgba(18, 3, 2, 0.97);
+        --standby-dim: 0.1;
+        --glow-strength: 0.55;
+      }
+
+      /* Profil: Kontrastreich */
+      [data-profile='high-contrast'] {
+        --led-off-base: #120202;
+        --led-off-core: #1c0403;
+        --led-on-edge: #ff260d;
+        --led-on-mid: #ff5e3a;
+        --led-on-core: #ffc4a8;
+        --led-glow-color: rgba(255, 78, 42, 0.95);
+        --led-glow-soft: rgba(255, 42, 18, 0.55);
+        --bezel-glow: rgba(255, 55, 25, 0.24);
+        --bezel-tint-1: rgba(88, 12, 6, 0.92);
+        --bezel-tint-2: rgba(28, 4, 3, 0.97);
+        --standby-dim: 0.08;
+        --glow-strength: 1.25;
+      }
+
+      /* =====================================================================
+       Reset & Responsives Grundlayout (kein overflow: hidden auf body!)
+       ===================================================================== */
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        background-color: var(--bg-page);
+        color: var(--text-main);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 28px;
+        padding: 28px 16px 36px;
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+      }
+
+      .app-wrapper {
+        width: 100%;
+        max-width: 720px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 26px;
+      }
+
+      /* =====================================================================
+       Äußerer Rahmen (Bezel) & Glasgehäuse
+       ===================================================================== */
+      .voice-box-bezel {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 28px 30px;
+        border-radius: 18px;
+        background: radial-gradient(ellipse at center, var(--bezel-tint-1) 0%, var(--bezel-tint-2) 55%, rgba(12, 2, 2, 0.99) 100%);
+        border: 2px solid #1e1e1e;
+        box-shadow:
+          inset 0 0 36px rgba(0, 0, 0, 0.95),
+          inset 0 2px 6px rgba(255, 110, 90, 0.08),
+          inset 0 -3px 10px rgba(0, 0, 0, 0.9),
+          0 0 0 4px #0b0b0b,
+          0 18px 46px rgba(0, 0, 0, 0.9),
+          0 0 54px var(--bezel-glow);
+        overflow: hidden;
+      }
+
+      /* Dezenter Glas-Glanz */
+      .voice-box-bezel::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 16px;
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.015) 35%, rgba(255, 60, 40, 0.02) 55%, rgba(0, 0, 0, 0.25) 100%);
+        pointer-events: none;
+        z-index: 3;
+      }
+
+      /* Performance-schonender roter Lichtschein ohne teuren Blur-Filter */
+      .voice-box-bezel::after {
+        content: '';
+        position: absolute;
+        inset: 6%;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(255, 65, 40, calc(0.24 * var(--glow-strength))) 0%, rgba(200, 30, 15, calc(0.08 * var(--glow-strength))) 50%, transparent 75%);
+        pointer-events: none;
+        z-index: 1;
+      }
+
+      /* =====================================================================
+       Container für die drei vertikalen LED-Säulen
+       ===================================================================== */
+      .led-matrix {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: center; /* Standard: mittig zentriert */
+        justify-content: center;
+        gap: 20px;
+      }
+
+      .led-matrix[data-align='top'] {
+        align-items: flex-start;
+      }
+
+      .led-matrix[data-align='bottom'] {
+        align-items: flex-end;
+      }
+
+      .led-column {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+
+      .led-column--side {
+        width: 56px;
+      }
+
+      .led-column--center {
+        width: 68px;
+      }
+
+      /* =====================================================================
+       Einzelne LED-Segmente (über CSS-Variable --level gesteuert)
+       ===================================================================== */
+      .led {
+        --level: 0;
+        width: 100%;
+        height: 11px;
+        border-radius: 3px;
+        position: relative;
+        background: linear-gradient(90deg, var(--led-off-base) 0%, var(--led-off-core) 50%, var(--led-off-base) 100%);
+        box-shadow: inset 0 1px 1px rgba(120, 25, 20, 0.25);
+      }
+
+      /* Aktive Leuchtschicht: GPU-freundliche Steuerung per opacity */
+      .led::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: linear-gradient(90deg, var(--led-on-edge) 0%, var(--led-on-mid) 22%, var(--led-on-core) 50%, var(--led-on-mid) 78%, var(--led-on-edge) 100%);
+        box-shadow:
+          0 0 8px var(--led-glow-color),
+          0 0 18px var(--led-glow-soft),
+          inset 0 1px 1px rgba(255, 210, 190, 0.5);
+        opacity: clamp(0, var(--level), 1);
+        will-change: opacity;
+      }
+
+      /* =====================================================================
+       Steuerleiste außerhalb des Bezels
+       ===================================================================== */
+      .control-panel {
+        width: 100%;
+        background-color: var(--panel-bg);
+        border: 1px solid var(--panel-border);
+        border-radius: 16px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      }
+
+      .panel-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .panel-title {
+        font-size: 1rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: var(--text-main);
+      }
+
+      .action-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .btn {
+        appearance: none;
+        border: 1px solid var(--panel-border);
+        background-color: #19191d;
+        color: var(--text-main);
+        padding: 10px 16px;
+        border-radius: 10px;
+        font-size: 0.9rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition:
+          background-color 0.15s ease,
+          border-color 0.15s ease,
+          transform 0.08s ease;
+      }
+
+      .btn:hover {
+        background-color: #24242a;
+        border-color: #3a3a44;
+      }
+
+      .btn:active {
+        transform: translateY(1px);
+      }
+
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+
+      .btn:disabled:active {
+        transform: none;
+      }
+
+      .btn:focus-visible,
+      .control-select:focus-visible,
+      .control-range:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .btn--primary {
+        background-color: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+
+      .btn--primary:hover {
+        background-color: var(--accent-hover);
+        border-color: var(--accent-hover);
+      }
+
+      .btn--active {
+        background-color: #3a1410;
+        border-color: var(--accent);
+        color: #ff9c8f;
+      }
+
+      .btn--subtle {
+        padding: 8px 14px;
+        font-size: 0.84rem;
+        background-color: rgba(25, 25, 29, 0.92);
+      }
+
+      /* =====================================================================
+       Display-Modus (Minimal-Ansicht ohne Steuerleiste)
+       ===================================================================== */
+      body[data-display-mode='minimal'] {
+        padding: 16px;
+        gap: 0;
+      }
+
+      body[data-display-mode='minimal'] .app-wrapper {
+        max-width: none;
+        gap: 0;
+        justify-content: center;
+        min-height: calc(100vh - 32px);
+      }
+
+      body[data-display-mode='minimal'] .control-panel {
+        display: none;
+      }
+
+      body[data-display-mode='minimal'] .voice-box-bezel {
+        transition: transform 0.2s ease;
+      }
+
+      @media (min-width: 520px) and (min-height: 680px) {
+        body[data-display-mode='minimal'] .voice-box-bezel {
+          transform: scale(1.22);
+        }
+      }
+
+      @media (min-width: 680px) and (min-height: 860px) {
+        body[data-display-mode='minimal'] .voice-box-bezel {
+          transform: scale(1.4);
+        }
+      }
+
+      .display-mode-bar {
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 20;
+        display: none;
+        align-items: center;
+        gap: 8px;
+        padding: 6px;
+        border-radius: 12px;
+        background-color: rgba(15, 15, 17, 0.88);
+        border: 1px solid rgba(58, 58, 68, 0.75);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+        backdrop-filter: blur(8px);
+        opacity: 0;
+        transition: opacity 0.25s ease;
+      }
+
+      body[data-display-mode='minimal'] .display-mode-bar {
+        display: flex;
+      }
+
+      body[data-display-mode='minimal'] .display-mode-bar.is-visible,
+      body[data-display-mode='minimal'] .display-mode-bar:hover,
+      body[data-display-mode='minimal'] .display-mode-bar:focus-within {
+        opacity: 1;
+      }
+
+      .controls-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 14px 18px;
+      }
+
+      .control-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .control-label {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.82rem;
+        color: var(--text-muted);
+      }
+
+      .control-value {
+        color: var(--text-main);
+        font-variant-numeric: tabular-nums;
+        font-weight: 500;
+      }
+
+      .control-select {
+        width: 100%;
+        background-color: #16161a;
+        color: var(--text-main);
+        border: 1px solid #2e2e36;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 0.88rem;
+        cursor: pointer;
+      }
+
+      .control-select:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .control-range {
+        width: 100%;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+
+      /* Status- und Fehlerzeile */
+      .status-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background-color: #141418;
+        border: 1px solid #24242b;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        background-color: #5a5a66;
+      }
+
+      .status-bar[data-state='active'] .status-dot {
+        background-color: #e84632;
+        box-shadow: 0 0 8px rgba(232, 70, 50, 0.8);
+      }
+
+      .status-bar[data-state='test'] .status-dot {
+        background-color: #f59e0b;
+        box-shadow: 0 0 8px rgba(245, 158, 11, 0.8);
+      }
+
+      .status-bar[data-state='error'] {
+        border-color: rgba(232, 70, 50, 0.5);
+        background-color: rgba(232, 70, 50, 0.1);
+        color: #ffb4a8;
+      }
+
+      .status-bar[data-state='error'] .status-dot {
+        background-color: #ff4530;
+      }
+
+      /* =====================================================================
+       Responsive Anpassung für kleine Bildschirme
+       ===================================================================== */
+      @media (max-width: 420px) {
+        .voice-box-bezel {
+          padding: 20px 22px;
+        }
+
+        .led-matrix {
+          gap: 14px;
+        }
+
+        .led-column {
+          gap: 6px;
+        }
+
+        .led-column--side {
+          width: 44px;
+        }
+
+        .led-column--center {
+          width: 54px;
+        }
+
+        .led {
+          height: 9px;
+        }
+
+        .control-panel {
+          padding: 16px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .btn,
+        .display-mode-bar,
+        body[data-display-mode='minimal'] .voice-box-bezel {
+          transition: none;
+        }
+
+        .btn:active {
+          transform: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app-wrapper">
+      <!-- Äußerer Rahmen (Bezel) mit dunklem, rot getöntem Glas-Effekt -->
+      <div class="voice-box-bezel" id="voiceBoxBezel" role="img" aria-label="K.I.T.T. Voice Box mit drei vertikalen roten LED-Säulen">
+        <!-- Die 53 LED-Segmente werden dynamisch per JavaScript erzeugt -->
+        <div class="led-matrix" id="ledMatrix" data-align="center" aria-hidden="true"></div>
+      </div>
+
+      <!-- Steuerleiste sauber außerhalb des Bezels platziert -->
+      <section class="control-panel" aria-label="Steuerung der Voice Box">
+        <div class="panel-header">
+          <h1 class="panel-title">K.I.T.T. Voice Box – Steuerung</h1>
+          <div class="action-buttons">
+            <button type="button" id="btnMic" class="btn btn--primary" title="Mikrofon starten oder stoppen (M)">Mikrofon starten</button>
+            <button type="button" id="btnTest" class="btn" title="Testmodus starten oder stoppen (T)">Testmodus starten</button>
+            <button type="button" id="btnDisplayMode" class="btn" aria-pressed="false" title="Minimal-Ansicht umschalten (F)">Display-Modus</button>
+            <button type="button" id="btnReset" class="btn" title="Alle Einstellungen auf Standardwerte zurücksetzen">Zurücksetzen</button>
+          </div>
+        </div>
+
+        <div class="controls-grid">
+          <!-- Audio-Eingang (Mikrofon-Auswahl) -->
+          <div class="control-group">
+            <label class="control-label" for="selectMicDevice">Audio-Eingang</label>
+            <select id="selectMicDevice" class="control-select">
+              <option value="">Standard-Mikrofon</option>
+            </select>
+          </div>
+
+          <!-- Reaktions-Modus -->
+          <div class="control-group">
+            <label class="control-label" for="selectMode">Reaktions-Modus</label>
+            <select id="selectMode" class="control-select">
+              <option value="rms">Lautstärke (RMS / Pegel)</option>
+              <option value="freq">Frequenz (Spektrum / FFT)</option>
+            </select>
+          </div>
+
+          <!-- Frequenz-Belegung (aktiv im Frequenz-Modus) -->
+          <div class="control-group">
+            <label class="control-label" for="selectFreqLayout">Frequenz-Belegung</label>
+            <select id="selectFreqLayout" class="control-select" disabled>
+              <option value="A">Option A – Klassisch / Symmetrisch</option>
+              <option value="B">Option B – Equalizer (L/M/R)</option>
+            </select>
+          </div>
+
+          <!-- Ausrichtung der äußeren Säulen -->
+          <div class="control-group">
+            <label class="control-label" for="selectAlign">Ausrichtung äußere Säulen</label>
+            <select id="selectAlign" class="control-select">
+              <option value="center">Mittig</option>
+              <option value="top">Bündig oben</option>
+              <option value="bottom">Bündig unten</option>
+            </select>
+          </div>
+
+          <!-- Farb- und Glühprofil -->
+          <div class="control-group">
+            <label class="control-label" for="selectProfile">Farb- &amp; Glühprofil</label>
+            <select id="selectProfile" class="control-select">
+              <option value="classic">Klassisches K.I.T.T.-Rot</option>
+              <option value="night">Nachtmodus (gedimmt)</option>
+              <option value="high-contrast">Kontrastreich</option>
+            </select>
+          </div>
+
+          <!-- Gain / Empfindlichkeit -->
+          <div class="control-group">
+            <label class="control-label" for="rangeGain">
+              <span>Empfindlichkeit (Gain)</span>
+              <span class="control-value" id="valGain">1.8×</span>
+            </label>
+            <input id="rangeGain" class="control-range" type="range" min="0.5" max="5.0" step="0.1" value="1.8" />
+          </div>
+
+          <!-- Noise-Gate / Schwellwert -->
+          <div class="control-group">
+            <label class="control-label" for="rangeGate">
+              <span>Noise-Gate (Schwellwert)</span>
+              <span class="control-value" id="valGate">0.06</span>
+            </label>
+            <input id="rangeGate" class="control-range" type="range" min="0.00" max="0.40" step="0.01" value="0.06" />
+          </div>
+
+          <!-- Attack (ms) -->
+          <div class="control-group">
+            <label class="control-label" for="rangeAttack">
+              <span>Attack (Anstieg)</span>
+              <span class="control-value" id="valAttack">35 ms</span>
+            </label>
+            <input id="rangeAttack" class="control-range" type="range" min="5" max="200" step="5" value="35" />
+          </div>
+
+          <!-- Release (ms) -->
+          <div class="control-group">
+            <label class="control-label" for="rangeRelease">
+              <span>Release (Abfall)</span>
+              <span class="control-value" id="valRelease">180 ms</span>
+            </label>
+            <input id="rangeRelease" class="control-range" type="range" min="40" max="600" step="10" value="180" />
+          </div>
+        </div>
+
+        <div class="status-bar" id="statusBar" data-state="idle" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="statusText">Bereit. Starte das Mikrofon oder nutze den lokalen Testmodus.</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- Schwebende Steuerung im Display-Modus (erscheint bei Bewegung/Touch/Fokus) -->
+    <div class="display-mode-bar" id="displayModeBar" role="toolbar" aria-label="Display-Modus-Steuerung">
+      <button type="button" id="btnExitDisplayMode" class="btn btn--subtle">Steuerung einblenden (Esc / F)</button>
+      <button type="button" id="btnFullscreen" class="btn btn--subtle" hidden>Vollbild</button>
+    </div>
+
+    <script>
+      (() => {
+        'use strict';
+
+        /* ===================================================================
+         Konfiguration & DOM-Referenzen
+         =================================================================== */
+        const COLUMN_CONFIG = [
+          { key: 'left', count: 16, className: 'led-column led-column--side' },
+          { key: 'center', count: 21, className: 'led-column led-column--center' },
+          { key: 'right', count: 16, className: 'led-column led-column--side' },
+        ];
+
+        const AUDIO_CONFIG = {
+          fftSize: 1024,
+          minDecibels: -80,
+          maxDecibels: -20,
+          rmsMinDb: -55,
+          rmsMaxDb: -12,
+          softKneeStart: 0.75,
+          sideFollowRateTest: 8,
+          sideFollowRateMic: 10,
+          reducedMotionMinAttackMs: 120,
+          reducedMotionMinReleaseMs: 350,
+          bandsHz: {
+            low: [60, 250],
+            mid: [250, 2500],
+            high: [2500, 8000],
+          },
+        };
+
+        const DEBUG_CONFIG = {
+          enabled: true,
+          levelIntervalMs: 500,
+          prefix: '[KITT-VoiceBox]',
+        };
+
+        window.__kittDebug = DEBUG_CONFIG;
+
+        function debugLog(category, message, details) {
+          if (!DEBUG_CONFIG.enabled) {
+            return;
+          }
+          const tag = `${DEBUG_CONFIG.prefix}[${category}]`;
+          if (details !== undefined) {
+            console.log(`${tag} ${message}`, details);
+          } else {
+            console.log(`${tag} ${message}`);
+          }
+        }
+
+        const STORAGE_KEY = 'kitt-voicebox:settings:v1';
+
+        const DEFAULT_SETTINGS = Object.freeze({
+          mode: 'rms',
+          freqLayout: 'A',
+          align: 'center',
+          profile: 'classic',
+          gain: 1.8,
+          gate: 0.06,
+          attack: 35,
+          release: 180,
+          deviceId: '',
+        });
+
+        const ALLOWED_OPTIONS = {
+          mode: new Set(['rms', 'freq']),
+          freqLayout: new Set(['A', 'B']),
+          align: new Set(['center', 'top', 'bottom']),
+          profile: new Set(['classic', 'night', 'high-contrast']),
+        };
+
+        const dom = {
+          ledMatrix: document.getElementById('ledMatrix'),
+          btnMic: document.getElementById('btnMic'),
+          btnTest: document.getElementById('btnTest'),
+          btnDisplayMode: document.getElementById('btnDisplayMode'),
+          btnReset: document.getElementById('btnReset'),
+          displayModeBar: document.getElementById('displayModeBar'),
+          btnExitDisplayMode: document.getElementById('btnExitDisplayMode'),
+          btnFullscreen: document.getElementById('btnFullscreen'),
+          selectMicDevice: document.getElementById('selectMicDevice'),
+          selectMode: document.getElementById('selectMode'),
+          selectFreqLayout: document.getElementById('selectFreqLayout'),
+          selectAlign: document.getElementById('selectAlign'),
+          selectProfile: document.getElementById('selectProfile'),
+          rangeGain: document.getElementById('rangeGain'),
+          rangeGate: document.getElementById('rangeGate'),
+          rangeAttack: document.getElementById('rangeAttack'),
+          rangeRelease: document.getElementById('rangeRelease'),
+          valGain: document.getElementById('valGain'),
+          valGate: document.getElementById('valGate'),
+          valAttack: document.getElementById('valAttack'),
+          valRelease: document.getElementById('valRelease'),
+          statusBar: document.getElementById('statusBar'),
+          statusText: document.getElementById('statusText'),
+        };
+
+        /* ===================================================================
+         Dynamischer Aufbau der 53 LED-Segmente (16 / 21 / 16)
+         =================================================================== */
+        const ledColumns = {};
+
+        function buildLedMatrix() {
+          const fragment = document.createDocumentFragment();
+
+          for (const col of COLUMN_CONFIG) {
+            const colEl = document.createElement('div');
+            colEl.className = col.className;
+            const segments = [];
+
+            for (let i = 0; i < col.count; i += 1) {
+              const led = document.createElement('div');
+              led.className = 'led';
+              colEl.appendChild(led);
+              segments.push({ el: led, lastLevel: '' });
+            }
+
+            ledColumns[col.key] = segments;
+            fragment.appendChild(colEl);
+          }
+
+          dom.ledMatrix.innerHTML = '';
+          dom.ledMatrix.appendChild(fragment);
+        }
+
+        /* ===================================================================
+         Gecachte Benutzereinstellungen & Zustand für Audio-Engine / Animation
+         =================================================================== */
+        const settings = { ...DEFAULT_SETTINGS };
+
+        const reducedMotionQuery =
+          typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+        const state = {
+          sourceMode: 'idle', // "idle" | "mic" | "test"
+          isRequestingMic: false,
+          requestToken: 0,
+          deviceRefreshToken: 0,
+          audioCtx: null,
+          analyser: null,
+          sourceNode: null,
+          silentGain: null,
+          mediaStream: null,
+          timeData: null,
+          useFloatTimeDomain: false,
+          freqData: null,
+          freqBands: null,
+          rafId: null,
+          lastFrameTime: 0,
+          testPhase: 0,
+          standbyDim: 0.16,
+          displayMode: false,
+          displayBarTimer: null,
+          prefersReducedMotion: Boolean(reducedMotionQuery && reducedMotionQuery.matches),
+          // Geglättete Zielwerte für die drei Säulen (0..1)
+          levels: { left: 0, center: 0, right: 0 },
+          // Verzögerter RMS-Verlauf für die äußeren Säulen
+          delayedSideLevel: 0,
+        };
+
+        const telemetry = {
+          lastLogTime: 0,
+          frames: 0,
+          peakRawRms: 0,
+          lastRawRms: 0,
+          peakRmsDb: -140,
+          lastRmsDb: -140,
+          peakNormalized: 0,
+          lastNormalized: 0,
+          peakLowRaw: 0,
+          peakMidRaw: 0,
+          peakHighRaw: 0,
+          peakMaxFreqByte: 0,
+          peakTestRaw: 0,
+          peakTargetLeft: 0,
+          peakTargetCenter: 0,
+          peakTargetRight: 0,
+          peakRenderedLeft: 0,
+          peakRenderedCenter: 0,
+          peakRenderedRight: 0,
+        };
+
+        function resetTelemetryWindow(now = 0) {
+          telemetry.lastLogTime = now;
+          telemetry.frames = 0;
+          telemetry.peakRawRms = 0;
+          telemetry.lastRawRms = 0;
+          telemetry.peakRmsDb = -140;
+          telemetry.lastRmsDb = -140;
+          telemetry.peakNormalized = 0;
+          telemetry.lastNormalized = 0;
+          telemetry.peakLowRaw = 0;
+          telemetry.peakMidRaw = 0;
+          telemetry.peakHighRaw = 0;
+          telemetry.peakMaxFreqByte = 0;
+          telemetry.peakTestRaw = 0;
+          telemetry.peakTargetLeft = 0;
+          telemetry.peakTargetCenter = 0;
+          telemetry.peakTargetRight = 0;
+          telemetry.peakRenderedLeft = 0;
+          telemetry.peakRenderedCenter = 0;
+          telemetry.peakRenderedRight = 0;
+        }
+
+        function setSourceMode(nextMode, reason) {
+          const prevMode = state.sourceMode;
+          state.sourceMode = nextMode;
+          if (prevMode !== nextMode) {
+            resetTelemetryWindow(0);
+            debugLog('State', `sourceMode: ${prevMode} -> ${nextMode}`, { reason });
+          }
+        }
+
+        function setStatus(type, message) {
+          const prevType = dom.statusBar.dataset.state || '';
+          const prevMessage = dom.statusText.textContent || '';
+          dom.statusBar.dataset.state = type;
+          dom.statusText.textContent = message;
+          if (prevType !== type || prevMessage !== message) {
+            debugLog('Status', `[${prevType || 'init'} -> ${type}] ${message}`);
+          }
+        }
+
+        function updateStandbyDim() {
+          const raw = getComputedStyle(document.documentElement).getPropertyValue('--standby-dim').trim();
+          const parsed = parseFloat(raw);
+          state.standbyDim = Number.isFinite(parsed) ? parsed : 0.14;
+        }
+
+        /* ===================================================================
+         Rendering: symmetrischer Ausschlag von der Mitte nach oben & unten
+         =================================================================== */
+        function renderColumn(segments, normalizedLevel, standbyDim) {
+          const count = segments.length;
+          const centerIndex = (count - 1) / 2;
+          const maxReach = Math.max(0, normalizedLevel) * (count / 2 + 0.6);
+
+          for (let i = 0; i < count; i += 1) {
+            const distFromCenter = Math.abs(i - centerIndex);
+            // Weicher Übergang an den Rändern des aktuellen Ausschlags
+            let intensity = 0;
+
+            if (maxReach > 0.01) {
+              const diff = maxReach - distFromCenter;
+              if (diff >= 1) {
+                intensity = 1;
+              } else if (diff > 0) {
+                intensity = diff;
+              }
+            }
+
+            // Im Standby glimmen innere LEDs leicht vor
+            const standbyFactor = Math.max(0.2, 1 - (distFromCenter / (centerIndex + 0.5)) * 0.8);
+            const standbyLevel = standbyDim * standbyFactor;
+            const finalLevel = Math.max(standbyLevel, intensity);
+            const nextLevel = finalLevel.toFixed(3);
+            const segment = segments[i];
+
+            if (segment.lastLevel !== nextLevel) {
+              segment.lastLevel = nextLevel;
+              segment.el.style.setProperty('--level', nextLevel);
+            }
+          }
+        }
+
+        function renderAll(standbyDim) {
+          renderColumn(ledColumns.left, state.levels.left, standbyDim);
+          renderColumn(ledColumns.center, state.levels.center, standbyDim);
+          renderColumn(ledColumns.right, state.levels.right, standbyDim);
+        }
+
+        /* ===================================================================
+         Attack-/Release-Glättung (ohne doppelte AnalyserNode-Glättung)
+         =================================================================== */
+        function smoothValue(current, target, dtMs, attackMs, releaseMs) {
+          const tau = target > current ? attackMs : releaseMs;
+          const coeff = 1 - Math.exp(-dtMs / Math.max(1, tau));
+          return current + (target - current) * coeff;
+        }
+
+        function applyGateAndGain(rawValue, gate, gain) {
+          if (rawValue <= gate) {
+            return 0;
+          }
+          const scaled = (rawValue - gate) / Math.max(0.01, 1 - gate);
+          const driven = scaled * gain;
+          if (driven <= 0) {
+            return 0;
+          }
+
+          const knee = AUDIO_CONFIG.softKneeStart;
+          if (driven <= knee) {
+            return driven;
+          }
+
+          const headroom = 1 - knee;
+          return knee + headroom * Math.tanh((driven - knee) / headroom);
+        }
+
+        function smoothSideFollow(targetLevel, dtSec, rate) {
+          const coeff = 1 - Math.exp(-Math.max(0, dtSec) * rate);
+          state.delayedSideLevel += (targetLevel - state.delayedSideLevel) * coeff;
+          return state.delayedSideLevel;
+        }
+
+        /* ===================================================================
+         Signalanalyse: RMS (Zeitbereich) & FFT (Frequenzbänder)
+         =================================================================== */
+        function computeFrequencyBands(sampleRate, fftSize, binCount) {
+          const safeBinCount = Math.max(2, binCount);
+          const binWidth = sampleRate > 0 && fftSize > 0 ? sampleRate / fftSize : 48000 / AUDIO_CONFIG.fftSize;
+          const hzToBin = (hz) => Math.max(1, Math.min(safeBinCount, Math.round(hz / binWidth)));
+
+          const [lowMinHz, lowMaxHz] = AUDIO_CONFIG.bandsHz.low;
+          const [midMinHz, midMaxHz] = AUDIO_CONFIG.bandsHz.mid;
+          const [highMinHz, highMaxHz] = AUDIO_CONFIG.bandsHz.high;
+
+          const lowStart = Math.min(hzToBin(lowMinHz), safeBinCount - 1);
+          const lowEnd = Math.max(lowStart + 1, Math.min(safeBinCount, hzToBin(lowMaxHz)));
+
+          const midStart = Math.min(Math.max(lowEnd, hzToBin(midMinHz)), safeBinCount - 1);
+          const midEnd = Math.max(midStart + 1, Math.min(safeBinCount, hzToBin(midMaxHz)));
+
+          const highStart = Math.min(Math.max(midEnd, hzToBin(highMinHz)), safeBinCount - 1);
+          const highEnd = Math.max(highStart + 1, Math.min(safeBinCount, hzToBin(highMaxHz)));
+
+          return {
+            low: { start: lowStart, end: lowEnd },
+            mid: { start: midStart, end: midEnd },
+            high: { start: highStart, end: highEnd },
+          };
+        }
+
+        const DEFAULT_FREQ_BANDS = computeFrequencyBands(48000, AUDIO_CONFIG.fftSize, AUDIO_CONFIG.fftSize / 2);
+
+        function computeRms(timeArray) {
+          let sumSquares = 0;
+          const len = timeArray.length;
+          if (len === 0) {
+            return 0;
+          }
+
+          if (timeArray instanceof Float32Array) {
+            for (let i = 0; i < len; i += 1) {
+              const sample = timeArray[i];
+              sumSquares += sample * sample;
+            }
+          } else {
+            for (let i = 0; i < len; i += 1) {
+              const centered = (timeArray[i] - 128) / 128;
+              sumSquares += centered * centered;
+            }
+          }
+
+          return Math.sqrt(sumSquares / len);
+        }
+
+        function rmsToDb(rms) {
+          return rms > 1e-7 ? 20 * Math.log10(rms) : -140;
+        }
+
+        function normalizeRms(rms) {
+          const db = rmsToDb(rms);
+          const span = Math.max(1, AUDIO_CONFIG.rmsMaxDb - AUDIO_CONFIG.rmsMinDb);
+          return Math.min(1, Math.max(0, (db - AUDIO_CONFIG.rmsMinDb) / span));
+        }
+
+        function readTimeDomainRms() {
+          if (state.useFloatTimeDomain) {
+            state.analyser.getFloatTimeDomainData(state.timeData);
+          } else {
+            state.analyser.getByteTimeDomainData(state.timeData);
+          }
+          return computeRms(state.timeData);
+        }
+
+        function averageBand(byteFreqArray, startIdx, endIdx) {
+          const safeStart = Math.max(0, startIdx);
+          const safeEnd = Math.min(byteFreqArray.length, endIdx);
+          if (safeEnd <= safeStart) {
+            return 0;
+          }
+
+          let sum = 0;
+          for (let i = safeStart; i < safeEnd; i += 1) {
+            sum += byteFreqArray[i];
+          }
+
+          return sum / ((safeEnd - safeStart) * 255);
+        }
+
+        function maxByteValue(byteArray) {
+          let maxVal = 0;
+          for (let i = 0; i < byteArray.length; i += 1) {
+            if (byteArray[i] > maxVal) {
+              maxVal = byteArray[i];
+            }
+          }
+          return maxVal;
+        }
+
+        function estimateLitLeds(normalizedLevel, segmentCount) {
+          const maxReach = Math.max(0, normalizedLevel) * (segmentCount / 2 + 0.6);
+          if (maxReach <= 0.01) {
+            return 0;
+          }
+          const centerIndex = (segmentCount - 1) / 2;
+          let lit = 0;
+          for (let i = 0; i < segmentCount; i += 1) {
+            const dist = Math.abs(i - centerIndex);
+            if (maxReach - dist > 0.25) {
+              lit += 1;
+            }
+          }
+          return lit;
+        }
+
+        function computeTargetLevels(dtSec) {
+          const mode = settings.mode;
+          const layout = settings.freqLayout;
+          const gain = settings.gain;
+          const gate = settings.gate;
+
+          // 1. Testmodus: synthetische Sprachhüllkurve ohne Mikrofon
+          if (state.sourceMode === 'test') {
+            state.testPhase += dtSec;
+            const t = state.testPhase;
+            const syllable = Math.max(0, Math.sin(t * 7.2) * 0.55 + Math.sin(t * 11.7) * 0.45);
+            const phrase = 0.5 + 0.5 * Math.sin(t * 1.9);
+            const pauseGate = Math.sin(t * 1.15) > -0.45 ? 1 : 0.04;
+            const base = Math.min(1, syllable * phrase * pauseGate * 0.95);
+            if (base > telemetry.peakTestRaw) {
+              telemetry.peakTestRaw = base;
+            }
+
+            if (mode === 'freq') {
+              const low = base * (0.6 + 0.4 * Math.abs(Math.sin(t * 3.1)));
+              const mid = base;
+              const high = base * (0.5 + 0.5 * Math.abs(Math.cos(t * 9.4)));
+
+              if (layout === 'A') {
+                const sideLevel = applyGateAndGain((low * 0.55 + high * 0.45) * 0.85, gate, gain);
+                return {
+                  left: sideLevel,
+                  center: applyGateAndGain(mid, gate, gain),
+                  right: sideLevel,
+                };
+              }
+
+              return {
+                left: applyGateAndGain(low, gate, gain),
+                center: applyGateAndGain(mid, gate, gain),
+                right: applyGateAndGain(high, gate, gain),
+              };
+            }
+
+            const mainLevel = applyGateAndGain(base, gate, gain);
+            const sideFollow = smoothSideFollow(mainLevel, dtSec, AUDIO_CONFIG.sideFollowRateTest);
+            return {
+              left: sideFollow * 0.75,
+              center: mainLevel,
+              right: sideFollow * 0.75,
+            };
+          }
+
+          // 2. Standby
+          if (state.sourceMode !== 'mic' || !state.analyser) {
+            state.delayedSideLevel = 0;
+            return { left: 0, center: 0, right: 0 };
+          }
+
+          // Rohpegel (RMS & dBFS) immer erfassen – dient im RMS-Modus als Basis und im FFT-Modus zusätzlich fürs Debugging
+          const rms = readTimeDomainRms();
+          const rmsDb = rmsToDb(rms);
+          const normalizedRms = normalizeRms(rms);
+
+          telemetry.lastRawRms = rms;
+          telemetry.lastRmsDb = rmsDb;
+          telemetry.lastNormalized = normalizedRms;
+          if (rms > telemetry.peakRawRms) {
+            telemetry.peakRawRms = rms;
+          }
+          if (rmsDb > telemetry.peakRmsDb) {
+            telemetry.peakRmsDb = rmsDb;
+          }
+          if (normalizedRms > telemetry.peakNormalized) {
+            telemetry.peakNormalized = normalizedRms;
+          }
+
+          // 3. Echtes Mikrofonsignal – Modus Lautstärke (RMS, logarithmisch über dBFS normiert)
+          if (mode === 'rms') {
+            const mainLevel = applyGateAndGain(normalizedRms, gate, gain);
+            const sideFollow = smoothSideFollow(mainLevel, dtSec, AUDIO_CONFIG.sideFollowRateMic);
+
+            return {
+              left: sideFollow * 0.75,
+              center: mainLevel,
+              right: sideFollow * 0.75,
+            };
+          }
+
+          // 4. Echtes Mikrofonsignal – Modus Frequenz (FFT)
+          state.analyser.getByteFrequencyData(state.freqData);
+          const bands = state.freqBands || DEFAULT_FREQ_BANDS;
+          const lowRaw = averageBand(state.freqData, bands.low.start, bands.low.end);
+          const midRaw = averageBand(state.freqData, bands.mid.start, bands.mid.end);
+          const highRaw = averageBand(state.freqData, bands.high.start, bands.high.end);
+          const maxFreqByte = maxByteValue(state.freqData);
+
+          if (lowRaw > telemetry.peakLowRaw) {
+            telemetry.peakLowRaw = lowRaw;
+          }
+          if (midRaw > telemetry.peakMidRaw) {
+            telemetry.peakMidRaw = midRaw;
+          }
+          if (highRaw > telemetry.peakHighRaw) {
+            telemetry.peakHighRaw = highRaw;
+          }
+          if (maxFreqByte > telemetry.peakMaxFreqByte) {
+            telemetry.peakMaxFreqByte = maxFreqByte;
+          }
+
+          // Sprachgewichtete Band-Balance passend zum dBFS-RMS-Pegel (-80..-20 dB)
+          const lowBalanced = lowRaw * 0.75;
+          const midBalanced = midRaw * 0.95;
+          const highBalanced = highRaw * 1.25;
+
+          if (layout === 'A') {
+            // Option A (Klassisch / Symmetrisch): Mitte = Sprache, außen symmetrisch aus Tiefen & Höhen
+            const sideRaw = (lowBalanced * 0.55 + highBalanced * 0.45) * 0.85;
+            const sideLevel = applyGateAndGain(sideRaw, gate, gain);
+            return {
+              left: sideLevel,
+              center: applyGateAndGain(midBalanced * 1.05, gate, gain),
+              right: sideLevel,
+            };
+          }
+
+          // Option B (Equalizer): Links = Tiefen, Mitte = Mitten, Rechts = Höhen
+          return {
+            left: applyGateAndGain(lowBalanced, gate, gain),
+            center: applyGateAndGain(midBalanced, gate, gain),
+            right: applyGateAndGain(highBalanced, gate, gain),
+          };
+        }
+
+        function flushLevelTelemetry(now) {
+          if (!DEBUG_CONFIG.enabled || state.sourceMode === 'idle') {
+            return;
+          }
+
+          if (telemetry.lastLogTime === 0) {
+            telemetry.lastLogTime = now;
+            return;
+          }
+
+          if (now - telemetry.lastLogTime < DEBUG_CONFIG.levelIntervalMs) {
+            return;
+          }
+
+          const litCenter = estimateLitLeds(telemetry.peakRenderedCenter, 21);
+          const litLeft = estimateLitLeds(telemetry.peakRenderedLeft, 16);
+          const litRight = estimateLitLeds(telemetry.peakRenderedRight, 16);
+          const maxTarget = Math.max(telemetry.peakTargetLeft, telemetry.peakTargetCenter, telemetry.peakTargetRight);
+          const maxRendered = Math.max(telemetry.peakRenderedLeft, telemetry.peakRenderedCenter, telemetry.peakRenderedRight);
+
+          if (state.sourceMode === 'mic') {
+            const tracks = state.mediaStream ? state.mediaStream.getAudioTracks() : [];
+            const activeTrack = tracks[0] || null;
+            const ctxState = state.audioCtx ? state.audioCtx.state : 'none';
+            let diagnosis = '';
+
+            if (ctxState !== 'running') {
+              diagnosis = `AudioContext nicht aktiv (state=${ctxState})`;
+            } else if (!activeTrack || activeTrack.readyState !== 'live' || activeTrack.muted || !activeTrack.enabled) {
+              diagnosis = `Audio-Track inaktiv/stumm (readyState=${activeTrack ? activeTrack.readyState : 'none'}, muted=${activeTrack ? activeTrack.muted : 'n/a'}, enabled=${activeTrack ? activeTrack.enabled : 'n/a'})`;
+            } else if (telemetry.peakRawRms < 1e-5) {
+              diagnosis = 'Kein Rohsignal messbar (rawRms ≈ 0) – Mikrofon-Auswahl / macOS-Eingangspegel prüfen';
+            } else if (settings.mode === 'rms') {
+              if (telemetry.peakNormalized <= 0.001) {
+                diagnosis = `Rohsignal vorhanden (${telemetry.peakRmsDb.toFixed(1)} dBFS), aber unter rmsMinDb (${AUDIO_CONFIG.rmsMinDb} dB) – zu leise für LEDs`;
+              } else if (telemetry.peakTargetCenter <= 0.001) {
+                diagnosis = `Vom Noise-Gate unterdrückt (norm=${telemetry.peakNormalized.toFixed(3)} <= gate=${settings.gate.toFixed(2)})`;
+              } else if (maxRendered < 0.05) {
+                diagnosis = `Signal sehr schwach für sichtbare LEDs (target=${maxTarget.toFixed(3)}, rendered=${maxRendered.toFixed(3)}) – Gain erhöhen oder Gate senken`;
+              } else {
+                diagnosis = `LEDs aktiv (~L:${litLeft}/16 C:${litCenter}/21 R:${litRight}/16)`;
+              }
+            } else {
+              const peakBandRaw = Math.max(telemetry.peakLowRaw, telemetry.peakMidRaw, telemetry.peakHighRaw);
+              if (telemetry.peakMaxFreqByte === 0) {
+                diagnosis = `Rohsignal (${telemetry.peakRmsDb.toFixed(1)} dBFS), aber alle FFT-Bins unter minDecibels (${AUDIO_CONFIG.minDecibels} dB)`;
+              } else if (maxTarget <= 0.001) {
+                diagnosis = `FFT-Signal vom Noise-Gate unterdrückt (maxBand=${peakBandRaw.toFixed(3)} <= gate=${settings.gate.toFixed(2)}, maxBinByte=${telemetry.peakMaxFreqByte}/255)`;
+              } else if (maxRendered < 0.05) {
+                diagnosis = `FFT-Signal sehr schwach für LEDs (target=${maxTarget.toFixed(3)}, rendered=${maxRendered.toFixed(3)}) – Gain erhöhen oder Gate senken`;
+              } else {
+                diagnosis = `LEDs aktiv (FFT ${settings.freqLayout}, ~L:${litLeft}/16 C:${litCenter}/21 R:${litRight}/16)`;
+              }
+            }
+
+            const modeLabel = settings.mode === 'freq' ? `mic/fft-${settings.freqLayout}` : 'mic/rms';
+            const summary =
+              `${modeLabel} | rawRms=${telemetry.peakRawRms.toFixed(4)} (${telemetry.peakRmsDb.toFixed(1)} dBFS)` +
+              ` | norm=${telemetry.peakNormalized.toFixed(3)}` +
+              ` | gate=${settings.gate.toFixed(2)} gain=${settings.gain.toFixed(1)}×` +
+              ` | target(L/C/R)=${telemetry.peakTargetLeft.toFixed(2)}/${telemetry.peakTargetCenter.toFixed(2)}/${telemetry.peakTargetRight.toFixed(2)}` +
+              ` | led(L/C/R)=${telemetry.peakRenderedLeft.toFixed(2)}/${telemetry.peakRenderedCenter.toFixed(2)}/${telemetry.peakRenderedRight.toFixed(2)}` +
+              ` | ${diagnosis}`;
+
+            const details = {
+              frames: telemetry.frames,
+              audioCtxState: ctxState,
+              rawRmsPeak: Number(telemetry.peakRawRms.toFixed(5)),
+              rawRmsLast: Number(telemetry.lastRawRms.toFixed(5)),
+              rmsDbPeak: Number(telemetry.peakRmsDb.toFixed(1)),
+              normalizedPeak: Number(telemetry.peakNormalized.toFixed(3)),
+              gate: settings.gate,
+              gain: settings.gain,
+              targetPeak: {
+                left: Number(telemetry.peakTargetLeft.toFixed(3)),
+                center: Number(telemetry.peakTargetCenter.toFixed(3)),
+                right: Number(telemetry.peakTargetRight.toFixed(3)),
+              },
+              renderedPeak: {
+                left: Number(telemetry.peakRenderedLeft.toFixed(3)),
+                center: Number(telemetry.peakRenderedCenter.toFixed(3)),
+                right: Number(telemetry.peakRenderedRight.toFixed(3)),
+              },
+              litLeds: { left: litLeft, center: litCenter, right: litRight },
+              diagnosis,
+            };
+
+            if (settings.mode === 'freq') {
+              details.fftRawBandsPeak = {
+                low: Number(telemetry.peakLowRaw.toFixed(3)),
+                mid: Number(telemetry.peakMidRaw.toFixed(3)),
+                high: Number(telemetry.peakHighRaw.toFixed(3)),
+                maxBinByte: telemetry.peakMaxFreqByte,
+              };
+            }
+
+            debugLog('Level', summary, details);
+          } else if (state.sourceMode === 'test') {
+            let diagnosis = '';
+            if (maxTarget <= 0.001) {
+              diagnosis = `Testsignal vom Noise-Gate unterdrückt (testRaw=${telemetry.peakTestRaw.toFixed(3)} <= gate=${settings.gate.toFixed(2)})`;
+            } else if (maxRendered < 0.05) {
+              diagnosis = `Testsignal sehr schwach für LEDs (target=${maxTarget.toFixed(3)}, rendered=${maxRendered.toFixed(3)})`;
+            } else {
+              diagnosis = `LEDs aktiv (~L:${litLeft}/16 C:${litCenter}/21 R:${litRight}/16)`;
+            }
+
+            const modeLabel = settings.mode === 'freq' ? `test/fft-${settings.freqLayout}` : 'test/rms';
+            const summary =
+              `${modeLabel} | testRaw=${telemetry.peakTestRaw.toFixed(3)}` +
+              ` | gate=${settings.gate.toFixed(2)} gain=${settings.gain.toFixed(1)}×` +
+              ` | target(L/C/R)=${telemetry.peakTargetLeft.toFixed(2)}/${telemetry.peakTargetCenter.toFixed(2)}/${telemetry.peakTargetRight.toFixed(2)}` +
+              ` | led(L/C/R)=${telemetry.peakRenderedLeft.toFixed(2)}/${telemetry.peakRenderedCenter.toFixed(2)}/${telemetry.peakRenderedRight.toFixed(2)}` +
+              ` | ${diagnosis}`;
+
+            debugLog('Level', summary, {
+              frames: telemetry.frames,
+              testRawPeak: Number(telemetry.peakTestRaw.toFixed(3)),
+              gate: settings.gate,
+              gain: settings.gain,
+              litLeds: { left: litLeft, center: litCenter, right: litRight },
+              diagnosis,
+            });
+          }
+
+          resetTelemetryWindow(now);
+        }
+
+        /* ===================================================================
+         Animationsschleife
+         =================================================================== */
+        function animationLoop(now) {
+          const dtMs = state.lastFrameTime ? Math.min(64, now - state.lastFrameTime) : 16.67;
+          state.lastFrameTime = now;
+
+          const attackMs = state.prefersReducedMotion
+            ? Math.max(AUDIO_CONFIG.reducedMotionMinAttackMs, settings.attack)
+            : settings.attack;
+          const releaseMs = state.prefersReducedMotion
+            ? Math.max(AUDIO_CONFIG.reducedMotionMinReleaseMs, settings.release)
+            : settings.release;
+          const targets = computeTargetLevels(dtMs / 1000);
+
+          state.levels.left = smoothValue(state.levels.left, targets.left, dtMs, attackMs, releaseMs);
+          state.levels.center = smoothValue(state.levels.center, targets.center, dtMs, attackMs, releaseMs);
+          state.levels.right = smoothValue(state.levels.right, targets.right, dtMs, attackMs, releaseMs);
+
+          if (state.sourceMode !== 'idle') {
+            telemetry.frames += 1;
+            if (targets.left > telemetry.peakTargetLeft) telemetry.peakTargetLeft = targets.left;
+            if (targets.center > telemetry.peakTargetCenter) telemetry.peakTargetCenter = targets.center;
+            if (targets.right > telemetry.peakTargetRight) telemetry.peakTargetRight = targets.right;
+            if (state.levels.left > telemetry.peakRenderedLeft) telemetry.peakRenderedLeft = state.levels.left;
+            if (state.levels.center > telemetry.peakRenderedCenter) telemetry.peakRenderedCenter = state.levels.center;
+            if (state.levels.right > telemetry.peakRenderedRight) telemetry.peakRenderedRight = state.levels.right;
+            flushLevelTelemetry(now);
+          }
+
+          renderAll(state.standbyDim);
+          state.rafId = requestAnimationFrame(animationLoop);
+        }
+
+        function startAnimationLoop() {
+          if (state.rafId === null) {
+            state.lastFrameTime = 0;
+            state.rafId = requestAnimationFrame(animationLoop);
+          }
+        }
+
+        function stopAnimationLoop() {
+          if (state.rafId !== null) {
+            cancelAnimationFrame(state.rafId);
+            state.rafId = null;
+          }
+          state.lastFrameTime = 0;
+        }
+
+        /* ===================================================================
+         Audio-Eingangsgeräte (enumerateDevices) & Mikrofon-Lebenszyklus
+         =================================================================== */
+        function handleTrackMute(event) {
+          const track = event && event.target;
+          debugLog('Mic', 'Audio-Track wurde stummgeschaltet (mute)', {
+            label: track ? track.label : '',
+            readyState: track ? track.readyState : '',
+            muted: track ? track.muted : true,
+          });
+        }
+
+        function handleTrackUnmute(event) {
+          const track = event && event.target;
+          debugLog('Mic', 'Audio-Track liefert wieder Signal (unmute)', {
+            label: track ? track.label : '',
+            readyState: track ? track.readyState : '',
+            muted: track ? track.muted : false,
+          });
+        }
+
+        function attachAudioCtxStateListener(ctx) {
+          if (ctx && typeof ctx.addEventListener === 'function') {
+            ctx.addEventListener('statechange', handleAudioCtxStateChange);
+          }
+        }
+
+        function detachAudioCtxStateListener(ctx) {
+          if (ctx && typeof ctx.removeEventListener === 'function') {
+            ctx.removeEventListener('statechange', handleAudioCtxStateChange);
+          }
+        }
+
+        function handleAudioCtxStateChange(event) {
+          const ctx = event && event.target;
+          debugLog('AudioContext', `statechange -> ${ctx ? ctx.state : 'unknown'}`, {
+            sampleRate: ctx ? ctx.sampleRate : null,
+            baseLatency: ctx && typeof ctx.baseLatency === 'number' ? ctx.baseLatency : null,
+          });
+        }
+
+        async function refreshAudioDevices() {
+          if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
+            debugLog('Devices', 'enumerateDevices nicht verfügbar');
+            return;
+          }
+
+          const token = ++state.deviceRefreshToken;
+          let devices = [];
+
+          try {
+            devices = await navigator.mediaDevices.enumerateDevices();
+          } catch (err) {
+            debugLog('Devices', 'enumerateDevices fehlgeschlagen', {
+              name: err && err.name,
+              message: err && err.message,
+            });
+            return;
+          }
+
+          if (token !== state.deviceRefreshToken) {
+            return;
+          }
+
+          const selectableInputs = [];
+          const seenIds = new Set();
+
+          for (const device of devices) {
+            if (device.kind !== 'audioinput' || !device.deviceId || seenIds.has(device.deviceId)) {
+              continue;
+            }
+            seenIds.add(device.deviceId);
+            selectableInputs.push(device);
+          }
+
+          const fragment = document.createDocumentFragment();
+          const defaultOption = document.createElement('option');
+          defaultOption.value = '';
+          defaultOption.textContent = 'Standard-Mikrofon';
+          fragment.appendChild(defaultOption);
+
+          selectableInputs.forEach((device, index) => {
+            const option = document.createElement('option');
+            option.value = device.deviceId;
+            option.textContent = device.label ? device.label : `Mikrofon ${index + 1}`;
+            fragment.appendChild(option);
+          });
+
+          dom.selectMicDevice.innerHTML = '';
+          dom.selectMicDevice.appendChild(fragment);
+
+          if (selectableInputs.length > 0) {
+            if (settings.deviceId && seenIds.has(settings.deviceId)) {
+              dom.selectMicDevice.value = settings.deviceId;
+            } else {
+              dom.selectMicDevice.value = '';
+              if (settings.deviceId) {
+                debugLog('Devices', 'Gespeicherte deviceId nicht mehr vorhanden, Wechsel auf Standard-Mikrofon', {
+                  previousDeviceId: settings.deviceId,
+                });
+                settings.deviceId = '';
+                saveSettings();
+              }
+            }
+          } else {
+            dom.selectMicDevice.value = '';
+          }
+
+          debugLog('Devices', `${selectableInputs.length} Audio-Eingänge erkannt`, {
+            selectedDeviceId: dom.selectMicDevice.value || '(Standard-Mikrofon)',
+            devices: selectableInputs.map((d, i) => ({
+              label: d.label || `Mikrofon ${i + 1}`,
+              deviceId: d.deviceId,
+            })),
+          });
+        }
+
+        async function handleStreamEnded(event) {
+          const track = event && event.target;
+          debugLog('Mic', 'Audio-Track beendet (ended)', {
+            label: track ? track.label : '',
+            readyState: track ? track.readyState : '',
+            sourceMode: state.sourceMode,
+          });
+
+          if (state.sourceMode !== 'mic') {
+            return;
+          }
+
+          state.requestToken += 1;
+          setSourceMode('idle', 'stream-ended');
+          updateButtons();
+          await stopAudioStream();
+          setStatus('error', 'Mikrofonverbindung wurde unterbrochen. Bitte Gerät prüfen und erneut starten.');
+        }
+
+        async function stopAudioStream() {
+          const sourceNode = state.sourceNode;
+          const analyser = state.analyser;
+          const silentGain = state.silentGain;
+          const mediaStream = state.mediaStream;
+          const audioCtx = state.audioCtx;
+
+          const hadResources = Boolean(sourceNode || analyser || silentGain || mediaStream || audioCtx);
+
+          state.sourceNode = null;
+          state.silentGain = null;
+          state.mediaStream = null;
+          state.audioCtx = null;
+          state.analyser = null;
+          state.timeData = null;
+          state.useFloatTimeDomain = false;
+          state.freqData = null;
+          state.freqBands = null;
+
+          if (hadResources) {
+            debugLog('Mic', 'Stoppe Audio-Stream und bereinige Web-Audio-Knoten');
+          }
+
+          if (sourceNode) {
+            try {
+              sourceNode.disconnect();
+            } catch (_) {
+              // Bereits getrennt
+            }
+          }
+
+          if (analyser) {
+            try {
+              analyser.disconnect();
+            } catch (_) {
+              // Bereits getrennt
+            }
+          }
+
+          if (silentGain) {
+            try {
+              silentGain.disconnect();
+            } catch (_) {
+              // Bereits getrennt
+            }
+          }
+
+          if (mediaStream) {
+            mediaStream.getTracks().forEach((track) => {
+              track.removeEventListener('ended', handleStreamEnded);
+              track.removeEventListener('mute', handleTrackMute);
+              track.removeEventListener('unmute', handleTrackUnmute);
+              track.stop();
+            });
+          }
+
+          if (audioCtx) {
+            try {
+              await audioCtx.close();
+            } catch (_) {
+              // Kontext bereits geschlossen
+            } finally {
+              detachAudioCtxStateListener(audioCtx);
+            }
+          }
+        }
+
+        function updateButtons() {
+          const micActive = state.sourceMode === 'mic';
+          const micRequesting = state.isRequestingMic;
+          const testActive = state.sourceMode === 'test';
+
+          dom.btnMic.disabled = micRequesting;
+          dom.btnMic.setAttribute('aria-busy', String(micRequesting));
+          dom.btnMic.setAttribute('aria-pressed', String(micActive));
+          dom.btnMic.textContent = micRequesting
+            ? 'Mikrofon startet …'
+            : micActive
+              ? 'Mikrofon stoppen'
+              : 'Mikrofon starten';
+          dom.btnMic.classList.toggle('btn--active', micActive);
+          dom.btnMic.classList.toggle('btn--primary', !micActive);
+
+          dom.btnTest.setAttribute('aria-pressed', String(testActive));
+          dom.btnTest.textContent = testActive ? 'Testmodus stoppen' : 'Testmodus starten';
+          dom.btnTest.classList.toggle('btn--active', testActive);
+
+          dom.btnDisplayMode.setAttribute('aria-pressed', String(state.displayMode));
+          dom.btnDisplayMode.classList.toggle('btn--active', state.displayMode);
+        }
+
+        async function startMicrophone(isDeviceSwitch = false) {
+          // Prüfung auf sicheren Kontext (HTTPS oder localhost)
+          const isFileProtocol = window.location.protocol === 'file:';
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (isFileProtocol || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !AudioCtx) {
+            debugLog('Mic', 'Mikrofonzugriff nicht verfügbar', {
+              protocol: window.location.protocol,
+              isSecureContext: window.isSecureContext,
+              hasMediaDevices: Boolean(navigator.mediaDevices),
+              hasAudioContext: Boolean(AudioCtx),
+            });
+            setStatus('error', 'Mikrofonzugriff nicht verfügbar. Bitte öffne die Seite über https:// oder http://localhost (nicht über file://).');
+            return;
+          }
+
+          const token = ++state.requestToken;
+          state.isRequestingMic = true;
+          let stream = null;
+          let audioCtx = null;
+
+          debugLog('Mic', isDeviceSwitch ? 'Starte Mikrofonwechsel …' : 'Starte Mikrofon …', {
+            token,
+            requestedDeviceId: settings.deviceId || '(Standard-Mikrofon)',
+          });
+
+          try {
+            // AudioContext synchron im Benutzer-Event anlegen & entsperren (vor jedem await)
+            audioCtx = new AudioCtx();
+            attachAudioCtxStateListener(audioCtx);
+            debugLog('AudioContext', `Erstellt (initialer state=${audioCtx.state}, sampleRate=${audioCtx.sampleRate} Hz)`);
+
+            const resumePromise =
+              audioCtx.state === 'suspended'
+                ? audioCtx.resume().catch((resumeErr) => {
+                    debugLog('AudioContext', 'Initiales resume() fehlgeschlagen', {
+                      name: resumeErr && resumeErr.name,
+                      message: resumeErr && resumeErr.message,
+                      state: audioCtx ? audioCtx.state : 'unknown',
+                    });
+                  })
+                : Promise.resolve();
+
+            if (state.sourceMode === 'test') {
+              setSourceMode('idle', 'switch-test-to-mic');
+            }
+
+            if (state.mediaStream || state.audioCtx) {
+              setSourceMode('idle', 'restart-mic');
+              await stopAudioStream();
+            }
+
+            if (token !== state.requestToken) {
+              debugLog('Mic', 'Start abgebrochen (veraltetes Token nach stopAudioStream)', { token });
+              detachAudioCtxStateListener(audioCtx);
+              await audioCtx.close().catch(() => {});
+              return;
+            }
+
+            updateButtons();
+            setStatus('idle', isDeviceSwitch ? 'Audio-Eingang wird gewechselt …' : 'Mikrofon-Berechtigung wird angefordert …');
+
+            // Browser-DSP (AGC/NS/EC) aktiviert lassen, damit Chrome & Firefox auf macOS einen nutzbaren Sprachpegel liefern
+            const baseAudioConstraints = {
+              autoGainControl: true,
+              noiseSuppression: true,
+              echoCancellation: true,
+            };
+
+            let usedFallbackDevice = false;
+            const requestedDeviceId = settings.deviceId;
+
+            if (requestedDeviceId) {
+              const exactConstraints = {
+                ...baseAudioConstraints,
+                deviceId: { exact: requestedDeviceId },
+              };
+              debugLog('Mic', 'Fordere getUserMedia mit gewähltem Gerät an', exactConstraints);
+              try {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: exactConstraints });
+              } catch (deviceErr) {
+                if (deviceErr && (deviceErr.name === 'OverconstrainedError' || deviceErr.name === 'NotFoundError')) {
+                  usedFallbackDevice = true;
+                  debugLog('Mic', `Gewähltes Gerät fehlgeschlagen (${deviceErr.name}), Fallback auf Standard-Mikrofon`, baseAudioConstraints);
+                  stream = await navigator.mediaDevices.getUserMedia({ audio: baseAudioConstraints });
+                } else {
+                  throw deviceErr;
+                }
+              }
+            } else {
+              debugLog('Mic', 'Fordere getUserMedia für Standard-Mikrofon an', baseAudioConstraints);
+              stream = await navigator.mediaDevices.getUserMedia({ audio: baseAudioConstraints });
+            }
+
+            if (token !== state.requestToken) {
+              debugLog('Mic', 'Start abgebrochen (veraltetes Token nach getUserMedia)', { token });
+              stream.getTracks().forEach((track) => track.stop());
+              detachAudioCtxStateListener(audioCtx);
+              await audioCtx.close().catch(() => {});
+              return;
+            }
+
+            await resumePromise;
+            if (audioCtx.state === 'suspended') {
+              debugLog('AudioContext', 'Kontext nach getUserMedia noch suspended – versuche resume() erneut');
+              await audioCtx.resume();
+            }
+
+            if (token !== state.requestToken) {
+              debugLog('Mic', 'Start abgebrochen (veraltetes Token nach resume)', { token });
+              stream.getTracks().forEach((track) => track.stop());
+              detachAudioCtxStateListener(audioCtx);
+              await audioCtx.close().catch(() => {});
+              return;
+            }
+
+            if (usedFallbackDevice) {
+              settings.deviceId = '';
+              dom.selectMicDevice.value = '';
+              saveSettings();
+            }
+
+            const analyser = audioCtx.createAnalyser();
+            analyser.fftSize = AUDIO_CONFIG.fftSize;
+            analyser.minDecibels = AUDIO_CONFIG.minDecibels;
+            analyser.maxDecibels = AUDIO_CONFIG.maxDecibels;
+            // Bewusst auf 0 setzen, damit nur unser eigener Attack/Release-Filter glättet
+            analyser.smoothingTimeConstant = 0;
+
+            const sourceNode = audioCtx.createMediaStreamSource(stream);
+            sourceNode.connect(analyser);
+
+            // Stummer Ausgangsknoten (gain = 0) stellt sicher, dass der Audio-Graph zuverlässig gepullt wird (ohne Rückkopplung)
+            let silentGain = null;
+            if (typeof audioCtx.createGain === 'function' && audioCtx.destination && typeof analyser.connect === 'function') {
+              silentGain = audioCtx.createGain();
+              silentGain.gain.value = 0;
+              analyser.connect(silentGain);
+              silentGain.connect(audioCtx.destination);
+            }
+
+            const useFloatTimeDomain = typeof analyser.getFloatTimeDomainData === 'function';
+            const freqBands = computeFrequencyBands(audioCtx.sampleRate, analyser.fftSize, analyser.frequencyBinCount);
+
+            state.mediaStream = stream;
+            state.audioCtx = audioCtx;
+            state.analyser = analyser;
+            state.sourceNode = sourceNode;
+            state.silentGain = silentGain;
+            state.useFloatTimeDomain = useFloatTimeDomain;
+            state.timeData = useFloatTimeDomain ? new Float32Array(analyser.fftSize) : new Uint8Array(analyser.fftSize);
+            state.freqData = new Uint8Array(analyser.frequencyBinCount);
+            state.freqBands = freqBands;
+            setSourceMode('mic', isDeviceSwitch ? 'mic-device-switch' : 'mic-started');
+
+            const audioTracks = stream.getAudioTracks();
+            audioTracks.forEach((track) => {
+              track.addEventListener('ended', handleStreamEnded);
+              track.addEventListener('mute', handleTrackMute);
+              track.addEventListener('unmute', handleTrackUnmute);
+            });
+
+            debugLog('Mic', 'Audio-Pipeline aktiv', {
+              audioCtxState: audioCtx.state,
+              sampleRate: audioCtx.sampleRate,
+              fftSize: analyser.fftSize,
+              minDecibels: analyser.minDecibels,
+              maxDecibels: analyser.maxDecibels,
+              rmsMinDb: AUDIO_CONFIG.rmsMinDb,
+              rmsMaxDb: AUDIO_CONFIG.rmsMaxDb,
+              useFloatTimeDomain,
+              freqBands,
+              tracks: audioTracks.map((track) => ({
+                label: track.label,
+                readyState: track.readyState,
+                enabled: track.enabled,
+                muted: track.muted,
+                settings: typeof track.getSettings === 'function' ? track.getSettings() : null,
+              })),
+            });
+
+            if (audioTracks.length > 0 && audioTracks.every((track) => track.readyState === 'ended')) {
+              await handleStreamEnded();
+              return;
+            }
+
+            refreshAudioDevices();
+            startAnimationLoop();
+            setStatus(
+              'active',
+              usedFallbackDevice
+                ? 'Gewähltes Mikrofon nicht verfügbar – Standard-Mikrofon aktiv.'
+                : 'Mikrofon aktiv – die Voice Box reagiert lokal auf dein Audiosignal.',
+            );
+          } catch (err) {
+            debugLog('Mic', 'Fehler beim Starten des Mikrofons', {
+              name: err && err.name,
+              message: err && err.message,
+              token,
+            });
+
+            if (stream && stream !== state.mediaStream) {
+              stream.getTracks().forEach((track) => track.stop());
+            }
+            if (audioCtx && audioCtx !== state.audioCtx) {
+              detachAudioCtxStateListener(audioCtx);
+              try {
+                await audioCtx.close();
+              } catch (_) {
+                // Kontext bereits geschlossen
+              }
+            }
+
+            if (token !== state.requestToken) {
+              return;
+            }
+
+            await stopAudioStream();
+            setSourceMode('idle', 'mic-start-error');
+
+            if (err && err.name === 'NotAllowedError') {
+              setStatus('error', 'Mikrofonzugriff verweigert. Bitte erlaube die Nutzung im Browser.');
+            } else if (err && err.name === 'NotFoundError') {
+              setStatus('error', 'Kein Mikrofon gefunden. Prüfe die Verbindung oder nutze den Testmodus.');
+            } else {
+              setStatus('error', 'Mikrofon konnte nicht gestartet werden. Nutze alternativ den Testmodus.');
+            }
+          } finally {
+            if (token === state.requestToken) {
+              state.isRequestingMic = false;
+            }
+            updateButtons();
+          }
+        }
+
+        async function toggleMicrophone() {
+          if (state.isRequestingMic) {
+            debugLog('UI', 'Mikrofon-Button ignoriert (Start läuft bereits)');
+            return;
+          }
+
+          if (state.sourceMode === 'mic') {
+            debugLog('UI', 'Mikrofon wird per Benutzeraktion gestoppt');
+            state.requestToken += 1;
+            setSourceMode('idle', 'user-stop-mic');
+            updateButtons();
+            await stopAudioStream();
+            setStatus('idle', 'Mikrofon gestoppt. Bereit für einen neuen Start.');
+            return;
+          }
+
+          await startMicrophone(false);
+        }
+
+        async function toggleTestMode() {
+          state.requestToken += 1;
+          state.isRequestingMic = false;
+
+          if (state.sourceMode === 'test') {
+            debugLog('UI', 'Testmodus wird beendet');
+            setSourceMode('idle', 'user-stop-test');
+            updateButtons();
+            setStatus('idle', 'Testmodus beendet.');
+            return;
+          }
+
+          if (state.sourceMode === 'mic') {
+            debugLog('UI', 'Wechsel von Mikrofon auf Testmodus');
+            setSourceMode('idle', 'switch-mic-to-test');
+            await stopAudioStream();
+          }
+
+          state.testPhase = 0;
+          setSourceMode('test', 'user-start-test');
+          updateButtons();
+          if (!document.hidden) {
+            startAnimationLoop();
+          }
+          setStatus('test', 'Lokaler Testmodus aktiv – synthetische Sprachhüllkurve läuft.');
+        }
+
+        /* ===================================================================
+         Display-Modus & optionales Vollbild
+         =================================================================== */
+        function clearDisplayBarTimer() {
+          if (state.displayBarTimer !== null) {
+            window.clearTimeout(state.displayBarTimer);
+            state.displayBarTimer = null;
+          }
+        }
+
+        function showDisplayBarTemporarily() {
+          if (!state.displayMode) {
+            return;
+          }
+          dom.displayModeBar.classList.add('is-visible');
+          clearDisplayBarTimer();
+          state.displayBarTimer = window.setTimeout(() => {
+            dom.displayModeBar.classList.remove('is-visible');
+            state.displayBarTimer = null;
+          }, 2600);
+        }
+
+        function updateFullscreenButton() {
+          const canFullscreen = Boolean(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+          dom.btnFullscreen.hidden = !canFullscreen;
+          if (!canFullscreen) {
+            return;
+          }
+          const isFs = Boolean(document.fullscreenElement);
+          dom.btnFullscreen.textContent = isFs ? 'Vollbild beenden' : 'Vollbild';
+          dom.btnFullscreen.setAttribute('aria-pressed', String(isFs));
+        }
+
+        function setDisplayMode(enabled, { restoreFocus = false } = {}) {
+          const next = Boolean(enabled);
+          if (state.displayMode === next) {
+            return;
+          }
+
+          state.displayMode = next;
+          debugLog('UI', `Display-Modus: ${next ? 'minimal' : 'standard'}`);
+          if (next) {
+            document.body.dataset.displayMode = 'minimal';
+            updateFullscreenButton();
+            showDisplayBarTemporarily();
+          } else {
+            delete document.body.dataset.displayMode;
+            clearDisplayBarTimer();
+            dom.displayModeBar.classList.remove('is-visible');
+            if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+              document.exitFullscreen().catch(() => {});
+            }
+            if (restoreFocus) {
+              dom.btnDisplayMode.focus();
+            }
+          }
+
+          updateButtons();
+        }
+
+        async function toggleFullscreen() {
+          if (!document.fullscreenEnabled) {
+            debugLog('UI', 'Fullscreen API nicht unterstützt');
+            return;
+          }
+          try {
+            if (document.fullscreenElement) {
+              debugLog('UI', 'Vollbild wird beendet');
+              await document.exitFullscreen();
+            } else if (typeof document.documentElement.requestFullscreen === 'function') {
+              debugLog('UI', 'Vollbild wird angefordert');
+              await document.documentElement.requestFullscreen();
+            }
+          } catch (err) {
+            debugLog('UI', 'Vollbild-Umschaltung abgelehnt', {
+              name: err && err.name,
+              message: err && err.message,
+            });
+          } finally {
+            updateFullscreenButton();
+          }
+        }
+
+        /* ===================================================================
+         Einstellungen speichern / laden / zurücksetzen (localStorage)
+         =================================================================== */
+        function sanitizeNumber(value, inputEl, fallback) {
+          const num = typeof value === 'number' ? value : parseFloat(value);
+          if (!Number.isFinite(num)) {
+            return fallback;
+          }
+
+          const min = parseFloat(inputEl.min);
+          const max = parseFloat(inputEl.max);
+          const clamped = Math.min(max, Math.max(min, num));
+          const step = parseFloat(inputEl.step);
+
+          if (Number.isFinite(step) && step > 0) {
+            const snapped = min + Math.round((clamped - min) / step) * step;
+            return Number(Math.min(max, Math.max(min, snapped)).toFixed(4));
+          }
+
+          return clamped;
+        }
+
+        function loadSettings() {
+          let raw = null;
+          try {
+            raw = window.localStorage.getItem(STORAGE_KEY);
+          } catch (_) {
+            return;
+          }
+
+          if (!raw) {
+            return;
+          }
+
+          let parsed = null;
+          try {
+            parsed = JSON.parse(raw);
+          } catch (_) {
+            return;
+          }
+
+          if (!parsed || typeof parsed !== 'object') {
+            return;
+          }
+
+          if (typeof parsed.mode === 'string' && ALLOWED_OPTIONS.mode.has(parsed.mode)) {
+            dom.selectMode.value = parsed.mode;
+          }
+          if (typeof parsed.freqLayout === 'string' && ALLOWED_OPTIONS.freqLayout.has(parsed.freqLayout)) {
+            dom.selectFreqLayout.value = parsed.freqLayout;
+          }
+          if (typeof parsed.align === 'string' && ALLOWED_OPTIONS.align.has(parsed.align)) {
+            dom.selectAlign.value = parsed.align;
+          }
+          if (typeof parsed.profile === 'string' && ALLOWED_OPTIONS.profile.has(parsed.profile)) {
+            dom.selectProfile.value = parsed.profile;
+          }
+
+          dom.rangeGain.value = String(sanitizeNumber(parsed.gain, dom.rangeGain, DEFAULT_SETTINGS.gain));
+          dom.rangeGate.value = String(sanitizeNumber(parsed.gate, dom.rangeGate, DEFAULT_SETTINGS.gate));
+          dom.rangeAttack.value = String(sanitizeNumber(parsed.attack, dom.rangeAttack, DEFAULT_SETTINGS.attack));
+          dom.rangeRelease.value = String(sanitizeNumber(parsed.release, dom.rangeRelease, DEFAULT_SETTINGS.release));
+
+          if (typeof parsed.deviceId === 'string') {
+            settings.deviceId = parsed.deviceId;
+          }
+
+          debugLog('Settings', 'Gespeicherte Einstellungen aus localStorage geladen', parsed);
+        }
+
+        function saveSettings() {
+          try {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+          } catch (_) {
+            // Storage nicht verfügbar oder voll
+          }
+        }
+
+        async function resetSettings() {
+          const hadSpecificDevice = settings.deviceId !== '';
+          debugLog('Settings', 'Einstellungen werden auf Standardwerte zurückgesetzt', { hadSpecificDevice });
+
+          dom.selectMode.value = DEFAULT_SETTINGS.mode;
+          dom.selectFreqLayout.value = DEFAULT_SETTINGS.freqLayout;
+          dom.selectAlign.value = DEFAULT_SETTINGS.align;
+          dom.selectProfile.value = DEFAULT_SETTINGS.profile;
+          dom.rangeGain.value = String(DEFAULT_SETTINGS.gain);
+          dom.rangeGate.value = String(DEFAULT_SETTINGS.gate);
+          dom.rangeAttack.value = String(DEFAULT_SETTINGS.attack);
+          dom.rangeRelease.value = String(DEFAULT_SETTINGS.release);
+          dom.selectMicDevice.value = DEFAULT_SETTINGS.deviceId;
+          settings.deviceId = DEFAULT_SETTINGS.deviceId;
+          state.delayedSideLevel = 0;
+
+          try {
+            window.localStorage.removeItem(STORAGE_KEY);
+          } catch (_) {
+            // Storage nicht verfügbar
+          }
+
+          syncUiFromControls();
+
+          if (state.sourceMode === 'mic' && hadSpecificDevice) {
+            await startMicrophone(true);
+            if (state.sourceMode === 'mic') {
+              setStatus('active', 'Einstellungen auf Standardwerte zurückgesetzt (Standard-Mikrofon aktiv).');
+            }
+            return;
+          }
+
+          const statusType = state.sourceMode === 'mic' ? 'active' : state.sourceMode === 'test' ? 'test' : 'idle';
+          setStatus(statusType, 'Einstellungen auf Standardwerte zurückgesetzt.');
+        }
+
+        /* ===================================================================
+         UI-Synchronisierung & Ereignisse verbinden
+         =================================================================== */
+        function readNumericControl(inputEl, fallback) {
+          const parsed = parseFloat(inputEl.value);
+          return Number.isFinite(parsed) ? parsed : fallback;
+        }
+
+        function applyProfile(profile) {
+          if (profile === 'classic') {
+            delete document.documentElement.dataset.profile;
+          } else {
+            document.documentElement.dataset.profile = profile;
+          }
+          updateStandbyDim();
+        }
+
+        function syncUiFromControls() {
+          settings.mode = dom.selectMode.value;
+          settings.freqLayout = dom.selectFreqLayout.value;
+          settings.align = dom.selectAlign.value;
+          settings.profile = dom.selectProfile.value;
+          settings.gain = readNumericControl(dom.rangeGain, settings.gain);
+          settings.gate = readNumericControl(dom.rangeGate, settings.gate);
+          settings.attack = readNumericControl(dom.rangeAttack, settings.attack);
+          settings.release = readNumericControl(dom.rangeRelease, settings.release);
+
+          if (Array.from(dom.selectMicDevice.options).some((opt) => opt.value === settings.deviceId)) {
+            dom.selectMicDevice.value = settings.deviceId;
+          }
+
+          dom.selectFreqLayout.disabled = settings.mode !== 'freq';
+          dom.ledMatrix.dataset.align = settings.align;
+          applyProfile(settings.profile);
+          dom.valGain.textContent = `${settings.gain.toFixed(1)}×`;
+          dom.valGate.textContent = settings.gate.toFixed(2);
+          dom.valAttack.textContent = `${settings.attack} ms`;
+          dom.valRelease.textContent = `${settings.release} ms`;
+        }
+
+        function isInteractiveShortcutTarget(target) {
+          if (!(target instanceof Element)) {
+            return false;
+          }
+          const tag = target.tagName;
+          if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON') {
+            return true;
+          }
+          return Boolean(target.closest('[contenteditable=""], [contenteditable="true"]'));
+        }
+
+        function bindEvents() {
+          dom.btnMic.addEventListener('click', () => {
+            toggleMicrophone();
+          });
+
+          dom.btnTest.addEventListener('click', () => {
+            toggleTestMode();
+          });
+
+          dom.btnDisplayMode.addEventListener('click', () => {
+            setDisplayMode(!state.displayMode);
+          });
+
+          dom.btnExitDisplayMode.addEventListener('click', () => {
+            setDisplayMode(false, { restoreFocus: true });
+          });
+
+          dom.btnFullscreen.addEventListener('click', () => {
+            toggleFullscreen();
+          });
+
+          dom.btnReset.addEventListener('click', () => {
+            resetSettings();
+          });
+
+          dom.selectMicDevice.addEventListener('change', () => {
+            settings.deviceId = dom.selectMicDevice.value;
+            const selectedLabel = dom.selectMicDevice.selectedOptions[0]
+              ? dom.selectMicDevice.selectedOptions[0].textContent
+              : '';
+            debugLog('Settings', `Audio-Eingang geändert -> ${selectedLabel}`, {
+              deviceId: settings.deviceId || '(Standard-Mikrofon)',
+            });
+            saveSettings();
+            if (state.sourceMode === 'mic' || state.isRequestingMic) {
+              startMicrophone(true);
+            }
+          });
+
+          dom.selectMode.addEventListener('change', () => {
+            settings.mode = dom.selectMode.value;
+            dom.selectFreqLayout.disabled = settings.mode !== 'freq';
+            state.delayedSideLevel = 0;
+            resetTelemetryWindow(0);
+            debugLog('Settings', `Reaktions-Modus geändert -> ${settings.mode}`);
+            saveSettings();
+          });
+
+          dom.selectFreqLayout.addEventListener('change', () => {
+            settings.freqLayout = dom.selectFreqLayout.value;
+            debugLog('Settings', `Frequenz-Belegung geändert -> ${settings.freqLayout}`);
+            saveSettings();
+          });
+
+          dom.selectAlign.addEventListener('change', () => {
+            settings.align = dom.selectAlign.value;
+            dom.ledMatrix.dataset.align = settings.align;
+            debugLog('Settings', `Ausrichtung geändert -> ${settings.align}`);
+            saveSettings();
+          });
+
+          dom.selectProfile.addEventListener('change', () => {
+            settings.profile = dom.selectProfile.value;
+            applyProfile(settings.profile);
+            debugLog('Settings', `Farbprofil geändert -> ${settings.profile}`, { standbyDim: state.standbyDim });
+            saveSettings();
+          });
+
+          dom.rangeGain.addEventListener('input', () => {
+            settings.gain = readNumericControl(dom.rangeGain, settings.gain);
+            dom.valGain.textContent = `${settings.gain.toFixed(1)}×`;
+            saveSettings();
+          });
+          dom.rangeGain.addEventListener('change', () => {
+            debugLog('Settings', `Gain geändert -> ${settings.gain.toFixed(1)}×`);
+          });
+
+          dom.rangeGate.addEventListener('input', () => {
+            settings.gate = readNumericControl(dom.rangeGate, settings.gate);
+            dom.valGate.textContent = settings.gate.toFixed(2);
+            saveSettings();
+          });
+          dom.rangeGate.addEventListener('change', () => {
+            const gateDb = AUDIO_CONFIG.rmsMinDb + settings.gate * (AUDIO_CONFIG.rmsMaxDb - AUDIO_CONFIG.rmsMinDb);
+            debugLog('Settings', `Noise-Gate geändert -> ${settings.gate.toFixed(2)} (entspricht ca. ${gateDb.toFixed(1)} dBFS im RMS-Modus)`);
+          });
+
+          dom.rangeAttack.addEventListener('input', () => {
+            settings.attack = readNumericControl(dom.rangeAttack, settings.attack);
+            dom.valAttack.textContent = `${settings.attack} ms`;
+            saveSettings();
+          });
+          dom.rangeAttack.addEventListener('change', () => {
+            debugLog('Settings', `Attack geändert -> ${settings.attack} ms`);
+          });
+
+          dom.rangeRelease.addEventListener('input', () => {
+            settings.release = readNumericControl(dom.rangeRelease, settings.release);
+            dom.valRelease.textContent = `${settings.release} ms`;
+            saveSettings();
+          });
+          dom.rangeRelease.addEventListener('change', () => {
+            debugLog('Settings', `Release geändert -> ${settings.release} ms`);
+          });
+
+          // Schwebende Steuerung im Display-Modus bei Mausbewegung oder Touch anzeigen
+          window.addEventListener('pointermove', showDisplayBarTemporarily, { passive: true });
+          window.addEventListener('pointerdown', showDisplayBarTemporarily, { passive: true });
+
+          document.addEventListener('fullscreenchange', () => {
+            debugLog('UI', `fullscreenchange -> ${Boolean(document.fullscreenElement)}`);
+            updateFullscreenButton();
+          });
+
+          // Tastenkürzel: F (Display-Modus), Esc (Display-Modus verlassen), M (Mikrofon), T (Testmodus)
+          window.addEventListener('keydown', (event) => {
+            if (event.ctrlKey || event.metaKey || event.altKey) {
+              return;
+            }
+
+            if (event.key === 'Escape') {
+              if (state.displayMode) {
+                event.preventDefault();
+                debugLog('UI', 'Tastenkürzel Esc -> Display-Modus verlassen');
+                setDisplayMode(false, { restoreFocus: true });
+              }
+              return;
+            }
+
+            if (event.repeat || isInteractiveShortcutTarget(event.target)) {
+              return;
+            }
+
+            const key = event.key.toLowerCase();
+            if (key === 'f') {
+              event.preventDefault();
+              debugLog('UI', 'Tastenkürzel F -> Display-Modus umschalten');
+              setDisplayMode(!state.displayMode, { restoreFocus: state.displayMode });
+            } else if (key === 'm') {
+              event.preventDefault();
+              debugLog('UI', 'Tastenkürzel M -> Mikrofon umschalten');
+              toggleMicrophone();
+            } else if (key === 't') {
+              event.preventDefault();
+              debugLog('UI', 'Tastenkürzel T -> Testmodus umschalten');
+              toggleTestMode();
+            }
+          });
+
+          // Gerätestatus bei eingesteckten/entfernten Mikrofonen aktualisieren
+          if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === 'function') {
+            navigator.mediaDevices.addEventListener('devicechange', () => {
+              debugLog('Devices', 'devicechange-Event erkannt – aktualisiere Geräteliste');
+              refreshAudioDevices();
+            });
+          }
+
+          // Barrierefreiheit: prefers-reduced-motion live beobachten
+          if (reducedMotionQuery) {
+            const handleReducedMotionChange = (event) => {
+              state.prefersReducedMotion = event.matches;
+              debugLog('A11y', `prefers-reduced-motion -> ${state.prefersReducedMotion}`);
+            };
+            if (typeof reducedMotionQuery.addEventListener === 'function') {
+              reducedMotionQuery.addEventListener('change', handleReducedMotionChange);
+            } else if (typeof reducedMotionQuery.addListener === 'function') {
+              reducedMotionQuery.addListener(handleReducedMotionChange);
+            }
+          }
+
+          // Hintergrund-Tab: Testmodus-Animation pausieren, um CPU/Akku zu sparen
+          document.addEventListener('visibilitychange', () => {
+            debugLog('Lifecycle', `visibilitychange -> ${document.hidden ? 'hidden' : 'visible'}`, {
+              sourceMode: state.sourceMode,
+            });
+            if (document.hidden) {
+              if (state.sourceMode === 'test') {
+                stopAnimationLoop();
+              }
+            } else {
+              state.lastFrameTime = 0;
+              startAnimationLoop();
+            }
+          });
+
+          window.addEventListener('pageshow', (event) => {
+            if (event.persisted) {
+              debugLog('Lifecycle', 'pageshow (BFCache) – synchronisiere UI & Loop');
+              syncUiFromControls();
+              updateButtons();
+              refreshAudioDevices();
+              startAnimationLoop();
+            }
+          });
+
+          window.addEventListener('pagehide', () => {
+            debugLog('Lifecycle', 'pagehide – bereinige Ressourcen');
+            state.requestToken += 1;
+            state.isRequestingMic = false;
+            stopAnimationLoop();
+            clearDisplayBarTimer();
+
+            if (state.sourceMode === 'mic') {
+              setSourceMode('idle', 'pagehide');
+            }
+
+            stopAudioStream();
+            updateButtons();
+          });
+        }
+
+        /* ===================================================================
+         Initialisierung
+         =================================================================== */
+        buildLedMatrix();
+        loadSettings();
+        syncUiFromControls();
+        bindEvents();
+        updateButtons();
+        updateFullscreenButton();
+        refreshAudioDevices();
+        renderAll(state.standbyDim);
+        startAnimationLoop();
+
+        debugLog('Init', 'K.I.T.T. Voice Box initialisiert', {
+          protocol: window.location.protocol,
+          isSecureContext: window.isSecureContext,
+          userAgent: navigator.userAgent,
+          prefersReducedMotion: state.prefersReducedMotion,
+          standbyDim: state.standbyDim,
+          audioConfig: AUDIO_CONFIG,
+          settings: { ...settings },
+          debugControlHint: 'Debug-Logging steuerbar über window.__kittDebug.enabled / window.__kittDebug.levelIntervalMs',
+        });
+      })();
+    </script>
+  </body>
+</html>
