@@ -111,28 +111,41 @@ Gesteuert über `data-profile` am `<html>`-Element und CSS Custom Properties:
 | `Esc` | Display-Modus verlassen (und ggf. Browser-Vollbild beenden) |
 | `M` | Mikrofon starten oder stoppen |
 | `T` | Testmodus starten oder stoppen |
+| `A` | Automatik-Modus ein- oder ausschalten |
+| `R` | Anlernphase („Neu einmessen“) jederzeit starten |
 
 *Hinweis:* Tastenkürzel (außer `Esc` zum Verlassen des Display-Modus) werden automatisch ignoriert, wenn der Fokus auf einem Eingabe-, Auswahlfeld oder Button liegt oder Modifier-Tasten (`Ctrl`, `Meta`, `Alt`) gedrückt sind.
 
-### 5. Signal- & Dynamikregler, Persistenz & Reset
+### 5. Automatik-Modus, Intensitätsregler, manuelle Dynamik & Persistenz
 
+#### Selbstkalibrierender Automatik-Modus (Standard: Ein)
+- **Zweistufige Engine (`CALIBRATING` → `TRACKING`):**
+  - **Anlernphase (Standard `3,5 s`, konfigurierbar):** Erfasst Grundrauschen (`P20`) und Sprachspitzen (`P92`) parallel für RMS und FFT in vorallozierten Ringpuffern (`Float32Array(256)`, 0 Heap-Allokationen pro Frame) und berechnet daraus Basiswerte für Noise-Gate, Gain, Attack und Release rund um den visuellen Sweet-Spot (`82 %`). Bei Stille wartet die Kalibrierung auf ein Sprachsignal (bis max. `10 s` Timeout mit sauberem Fallback).
+  - **Sanfte Langzeit-Adaption (ohne Pumpen):** Im anschließenden Tracking-Betrieb passt sich `speechPeak` ausschließlich während aktiver Sprache asymmetrisch an (`tauUp = 3,5 s`, `tauDown = 12,0 s`). In Sprechpausen bleibt `speechPeak` eingefroren, sodass Hintergrundrauschen niemals hochgezogen wird; der Noise-Floor adaptiert nur sehr langsam (`tauNoise = 8,0 s`).
+- **Jederzeit neu einmessen (`#btnRecalibrate` / Taste `R`):** Die Anlernphase lässt sich jederzeit neu auslösen – während des laufenden Betriebs sofort, im Standby vorgemerkt für den nächsten Start.
+- **Einstellbare Anlernphase-Parameter:** Über den einklappbaren Bereich **„Anlernphase-Parameter“** lassen sich Anlerndauer (`1,5–10,0 s`), Min. Sprachzeit (`0,4–4,0 s`), Max. Wartezeit/Timeout (`4,0–20,0 s`), Ziel-Aussteuerung/Sweet-Spot (`50–95 %`), Rausch-Perzentil (`P5–P40`) und Sprach-Perzentil (`P75–P98`) direkt anpassen.
+- **Nahtloser Übergang Automatik → Manuell:** Bei aktiver Automatik zeigen die vier Dynamik-Labels live die wirksamen Automatik-Werte an (`Auto · …`, gedrosselt auf ~4 Updates/s). Sobald einer der vier Einzelregler (`Gain`, `Gate`, `Attack`, `Release`) bewusst bewegt wird, übernimmt die App die aktuellen Automatik-Werte als manuelle Basis und pausiert die Automatik.
+
+#### Intensitätsregler & Dynamikparameter
 Alle Parameter wirken in Echtzeit (sowohl im Mikrofon- als auch im Testmodus):
 
 | Parameter | Bereich | Schrittweite | Standard | Wirkung |
 | --- | --- | --- | --- | --- |
+| **Intensität** | `25 %` – `200 %` | `5 %` | `100 %` | Mehrdimensionaler Ausdrucks-Multiplikator im Automatik- wie im Manuell-Modus: skaliert effektiven Gain (intern bis `7.5×` mit Soft-Knee), verschiebt das Gate fein, regelt die Mitnahme der 16er-Außensäulen (`55 %–92 %`) und moduliert das Release-Nachglühen. |
 | **Empfindlichkeit (Gain)** | `0.5×` – `5.0×` | `0.1` | `1.8×` | Verstärkt das normalisierte Signal nach dem Noise-Gate; ab `0.75` greift eine weiche **Soft-Knee-Sättigung** (`tanh`-Kompression statt hartem Clipping). |
 | **Noise-Gate (Schwellwert)** | `0.00` – `0.40` | `0.01` | `0.06` | Unterdrückt Grundrauschen unterhalb des Schwellwerts und skaliert den restlichen Dynamikbereich neu auf `0..1`. |
 | **Attack (Anstieg)** | `5 ms` – `200 ms` | `5 ms` | `35 ms` | Zeitkonstante für steigende Pegel – kleinere Werte reagieren knackiger auf Sprachimpulse (bei `prefers-reduced-motion: reduce` mindestens `120 ms`). |
 | **Release (Abfall)** | `40 ms` – `600 ms` | `10 ms` | `180 ms` | Zeitkonstante für fallende Pegel – größere Werte lassen die LEDs sanfter nachleuchten (bei `prefers-reduced-motion: reduce` mindestens `350 ms`). |
 
-- **Lokale Speicherung (`localStorage`):** Sämtliche Einstellungen (Audio-Eingang, Modus, Frequenz-Belegung, Ausrichtung, Profil sowie alle vier Dynamikregler) werden automatisch lokal unter dem Schlüssel `kitt-voicebox:settings:v1` gespeichert und beim nächsten Öffnen validiert und auf gültige Bereiche geklemmt wiederhergestellt.
-- **Zurücksetzen (`#btnReset`):** Setzt alle Controls auf die Standardwerte (`DEFAULT_SETTINGS`) zurück, löscht den Eintrag aus dem `localStorage`, aktualisiert die UI und wechselt im aktiven Mikrofonbetrieb bei Bedarf auf das Standard-Mikrofon zurück.
+- **Lokale Speicherung (`localStorage`):** Sämtliche Einstellungen (Audio-Eingang, Modus, Frequenz-Belegung, Ausrichtung, Profil, Automatik-Modus, Intensität, Dynamikregler sowie die Parameter der Anlernphase) werden automatisch lokal unter dem Schlüssel `kitt-voicebox:settings:v1` gespeichert und beim nächsten Öffnen validiert und auf gültige Bereiche geklemmt wiederhergestellt. Die eigentliche Mikrofon-Einmessung startet beim Aktivieren der Audioquelle stets frisch.
+- **Zurücksetzen (`#btnReset`):** Setzt alle Controls auf die Standardwerte (`DEFAULT_SETTINGS`) zurück, löscht den Eintrag aus dem `localStorage`, aktualisiert die UI, wechselt im aktiven Mikrofonbetrieb bei Bedarf auf das Standard-Mikrofon zurück und stößt bei aktiver Automatik eine frische Anlernphase an.
 
 ### 6. Statuszeile & Fehlerbehandlung
 
 Die Statusleiste unterhalb der Regler informiert live über den aktuellen Zustand:
 - **Bereit / Laden (`idle`):** Grauer Indikatorpunkt (inkl. Ladehinweis `Mikrofon startet …` / `Audio-Eingang wird gewechselt …` sowie Bestätigung beim Zurücksetzen).
-- **Mikrofon aktiv (`active`):** Rot leuchtender Punkt (inkl. Hinweis, falls auf das Standard-Mikrofon ausgewichen wurde).
+- **Einmessen (`calibrating`):** Pulsierender bernsteinfarbener Punkt (unter `prefers-reduced-motion: reduce` ohne Puls-Animation) mit Fortschrittsanzeige (`Automatik lernt Pegel an (65 %) …`) oder Sprach-Wartehinweis.
+- **Mikrofon aktiv (`active`):** Rot leuchtender Punkt (inkl. Einmess-Zusammenfassung oder Hinweis beim Geräte-Fallback).
 - **Testmodus aktiv (`test`):** Bernsteinfarbener Punkt.
 - **Fehler (`error`):** Rot hervorgehobene Meldung bei:
   - Aufruf über `file://` oder fehlender `mediaDevices`-API
@@ -185,7 +198,7 @@ Diff-basiertes LED-Rendering (renderAll → renderColumn)
 ### Wichtige Implementierungsdetails
 
 - **Keine Doppelglättung, dBFS-Dynamik & zuverlässiger Audio-Graph:** Beim `AnalyserNode` werden `smoothingTimeConstant = 0`, `fftSize = 1024`, `minDecibels = -80` und `maxDecibels = -20` gesetzt, während der RMS-Pegel logarithmisch (`-55 .. -12 dBFS`) normiert wird. Der `AudioContext` wird synchron im Benutzer-Event erzeugt/entsperrt und der `AnalyserNode` über einen stummen `GainNode` (`gain = 0`) an `audioCtx.destination` gekoppelt, damit der Audio-Graph ohne Rückkopplung aktiv bleibt.
-- **Konsole / Debug-Telemetrie (`[KITT-VoiceBox]`):** Status-, Modus-, Geräte- und Einstellungsänderungen sowie gedrosselte Pegel-Logs (inkl. Roh-RMS, dBFS, normiertem Pegel, Gate/Gain-Wirkung, Ziel-/LED-Pegeln und Diagnosehinweis bei unterdrückten Signalen) werden per `console.log` ausgegeben und lassen sich zur Laufzeit über `window.__kittDebug` (`enabled`, `levelIntervalMs`) steuern.
+- **Konsole / Debug-Telemetrie (`[KITT-VoiceBox]`):** Status-, Modus-, Geräte-, Automatik- (`[Auto]`) und Einstellungsänderungen sowie gedrosselte Pegel-Logs (`[Level]`, inkl. `auto`-Phase, `intensity`, `effGate`, `effGain`, Roh-RMS, dBFS, normiertem Pegel, Ziel-/LED-Pegeln und Diagnosehinweis bei unterdrückten Signalen) werden per `console.log` ausgegeben und lassen sich zur Laufzeit über `window.__kittDebug` (`enabled`, `levelIntervalMs`) steuern.
 - **Zero-DOM-Overhead im Render-Loop:** Alle Regler- und Auswahlwerte liegen im In-Memory-Objekt `settings`, und `--standby-dim` wird nur bei Initialisierung sowie Profilwechsel über `updateStandbyDim()` ausgelesen (0× `getComputedStyle()` und 0 DOM-Reads pro Frame). `renderColumn()` vergleicht jeden neuen Wert mit `segment.lastLevel`, sodass im Standby 0 DOM-Style-Writes stattfinden.
 - **Stabile Frame-Zeiten:** `dtMs` wird pro Frame auf maximal `64 ms` begrenzt (`Math.min(64, now - state.lastFrameTime)`), sodass es nach Tab-Wechseln oder kurzen Hängern nicht zu abrupten Sprüngen kommt. Im Hintergrund-Tab pausiert `visibilitychange` automatisch den Testmodus-Loop.
 - **GPU-optimiertes LED-Leuchten:** Jedes `.led`-Element hat ein statisches Hintergrund-Styling für den ausgeschalteten Zustand und ein `::after`-Pseudoelement für den aktiven Zustand (ohne `overflow: hidden`, damit der äußere Glow sichtbar bleibt). Im Render-Loop wird ausschließlich `--level` geändert, was über `opacity: clamp(0, var(--level), 1)` und `will-change: opacity` ohne Layout-Reflows gerendert wird.

@@ -109,6 +109,8 @@ Der Intensitätsregler (`#rangeIntensity`, Standard `1.00` = `100 %`) wirkt als 
 3. **Verhalten der manuellen Dynamikregler (`Gain`, `Gate`, `Attack`, `Release`) bei aktiver Automatik:**
    - Während `settings.autoMode === true` aktiv ist, zeigen die Wert-Labels (`#valGain`, `#valGate`, `#valAttack`, `#valRelease`) live die aktuell wirksamen Automatik-Werte an (z. B. `Auto · 2.3×`, `Auto · 0.05`, `Auto · 30 ms`, `Auto · 175 ms`; gedrosselt auf ~4 UI-Updates/Sekunde, um 0 Layout-Thrashing zu garantieren).
    - Bewegt der Nutzer bewusst einen der vier Einzelregler (`input`-Event auf Gain/Gate/Attack/Release), übernimmt die App die aktuellen Automatik-Werte als neuen manuellen Ausgangspunkt und schaltet `autoMode` sanft auf `false` um (inkl. Hinweis in der Statuszeile: *„Manuelle Feinabstimmung übernommen (Automatik pausiert).“*). So sind die Regler nie „tot“ und man kann von einer eingemessenen Basis aus jederzeit manuell weiterfeilen!
+  
+4. Parameter für die Anlernphase einstellbar und Anlernphase jederzeit auslösbar. Sofern nicht anders definiert!
 
 ### 3.2 Statuszeile & visuelles Feedback
 - Neuer Status-Typ `data-state="calibrating"` an `#statusBar` (z. B. sanft pulsierender bernstein-/cyanfarbener Indikatorpunkt):

@@ -302,6 +302,12 @@
         color: #ff9c8f;
       }
 
+      .btn--calibrating {
+        background-color: #2f2410;
+        border-color: #f59e0b;
+        color: #fcd34d;
+      }
+
       .btn--subtle {
         padding: 8px 14px;
         font-size: 0.84rem;
@@ -388,6 +394,7 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
+        gap: 8px;
         font-size: 0.82rem;
         color: var(--text-muted);
       }
@@ -396,6 +403,8 @@
         color: var(--text-main);
         font-variant-numeric: tabular-nums;
         font-weight: 500;
+        white-space: nowrap;
+        flex-shrink: 0;
       }
 
       .control-select {
@@ -418,6 +427,100 @@
         width: 100%;
         accent-color: var(--accent);
         cursor: pointer;
+      }
+
+      .control-group--auto .control-value {
+        color: #fbbf24;
+      }
+
+      .control-group--auto .control-range {
+        accent-color: #d97706;
+        opacity: 0.88;
+      }
+
+      .control-group--auto .control-range:hover,
+      .control-group--auto .control-range:focus-visible {
+        opacity: 1;
+      }
+
+      /* Einklappbare Parameter für die Anlernphase */
+      .calibration-panel {
+        border: 1px solid #24242b;
+        border-radius: 12px;
+        background-color: #131317;
+        overflow: hidden;
+      }
+
+      .calibration-summary {
+        list-style: none;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 14px;
+        padding: 10px 14px;
+        cursor: pointer;
+        font-size: 0.84rem;
+        font-weight: 500;
+        color: var(--text-main);
+        user-select: none;
+      }
+
+      .calibration-summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .calibration-summary-title::before {
+        content: '▸';
+        display: inline-block;
+        margin-right: 6px;
+        color: var(--text-muted);
+        transition: transform 0.15s ease;
+      }
+
+      .calibration-panel[open] > .calibration-summary .calibration-summary-title::before {
+        transform: rotate(90deg);
+      }
+
+      .calibration-summary:hover {
+        background-color: rgba(255, 255, 255, 0.025);
+      }
+
+      .calibration-summary:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+      }
+
+      .calibration-summary-title {
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .calibration-summary-meta {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .calibration-body {
+        padding: 12px 14px 14px;
+        border-top: 1px solid #202027;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .calibration-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .calibration-hint {
+        font-size: 0.78rem;
+        color: var(--text-muted);
       }
 
       /* Status- und Fehlerzeile */
@@ -449,6 +552,30 @@
       .status-bar[data-state='test'] .status-dot {
         background-color: #f59e0b;
         box-shadow: 0 0 8px rgba(245, 158, 11, 0.8);
+      }
+
+      @keyframes statusPulse {
+        0%,
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 0.45;
+          transform: scale(1.3);
+        }
+      }
+
+      .status-bar[data-state='calibrating'] {
+        border-color: rgba(245, 158, 11, 0.45);
+        background-color: rgba(245, 158, 11, 0.08);
+        color: #fde68a;
+      }
+
+      .status-bar[data-state='calibrating'] .status-dot {
+        background-color: #f59e0b;
+        box-shadow: 0 0 10px rgba(245, 158, 11, 0.9);
+        animation: statusPulse 1.1s ease-in-out infinite;
       }
 
       .status-bar[data-state='error'] {
@@ -497,8 +624,13 @@
       @media (prefers-reduced-motion: reduce) {
         .btn,
         .display-mode-bar,
+        .calibration-summary-title::before,
         body[data-display-mode='minimal'] .voice-box-bezel {
           transition: none;
+        }
+
+        .status-bar[data-state='calibrating'] .status-dot {
+          animation: none;
         }
 
         .btn:active {
@@ -522,6 +654,8 @@
           <div class="action-buttons">
             <button type="button" id="btnMic" class="btn btn--primary" title="Mikrofon starten oder stoppen (M)">Mikrofon starten</button>
             <button type="button" id="btnTest" class="btn" title="Testmodus starten oder stoppen (T)">Testmodus starten</button>
+            <button type="button" id="btnAuto" class="btn btn--active" aria-pressed="true" title="Automatik-Modus umschalten (A)">Automatik: Ein</button>
+            <button type="button" id="btnRecalibrate" class="btn" title="Anlernphase erneut starten (R)">Neu einmessen</button>
             <button type="button" id="btnDisplayMode" class="btn" aria-pressed="false" title="Minimal-Ansicht umschalten (F)">Display-Modus</button>
             <button type="button" id="btnReset" class="btn" title="Alle Einstellungen auf Standardwerte zurücksetzen">Zurücksetzen</button>
           </div>
@@ -574,8 +708,17 @@
             </select>
           </div>
 
-          <!-- Gain / Empfindlichkeit -->
+          <!-- Intensität (mehrdimensionaler Ausdrucks-Multiplikator) -->
           <div class="control-group">
+            <label class="control-label" for="rangeIntensity">
+              <span>Intensität</span>
+              <span class="control-value" id="valIntensity">100 %</span>
+            </label>
+            <input id="rangeIntensity" class="control-range" type="range" min="25" max="200" step="5" value="100" />
+          </div>
+
+          <!-- Gain / Empfindlichkeit -->
+          <div class="control-group" id="groupGain">
             <label class="control-label" for="rangeGain">
               <span>Empfindlichkeit (Gain)</span>
               <span class="control-value" id="valGain">1.8×</span>
@@ -584,7 +727,7 @@
           </div>
 
           <!-- Noise-Gate / Schwellwert -->
-          <div class="control-group">
+          <div class="control-group" id="groupGate">
             <label class="control-label" for="rangeGate">
               <span>Noise-Gate (Schwellwert)</span>
               <span class="control-value" id="valGate">0.06</span>
@@ -593,7 +736,7 @@
           </div>
 
           <!-- Attack (ms) -->
-          <div class="control-group">
+          <div class="control-group" id="groupAttack">
             <label class="control-label" for="rangeAttack">
               <span>Attack (Anstieg)</span>
               <span class="control-value" id="valAttack">35 ms</span>
@@ -602,7 +745,7 @@
           </div>
 
           <!-- Release (ms) -->
-          <div class="control-group">
+          <div class="control-group" id="groupRelease">
             <label class="control-label" for="rangeRelease">
               <span>Release (Abfall)</span>
               <span class="control-value" id="valRelease">180 ms</span>
@@ -610,6 +753,70 @@
             <input id="rangeRelease" class="control-range" type="range" min="40" max="600" step="10" value="180" />
           </div>
         </div>
+
+        <!-- Einstellbare Parameter für die Anlernphase -->
+        <details class="calibration-panel" id="calibrationDetails">
+          <summary class="calibration-summary">
+            <span class="calibration-summary-title">Anlernphase-Parameter</span>
+            <span class="calibration-summary-meta" id="calibrationSummaryMeta">3.5 s · Sweet-Spot 82 % · P20 / P92</span>
+          </summary>
+          <div class="calibration-body">
+            <div class="controls-grid">
+              <div class="control-group">
+                <label class="control-label" for="rangeCalibDuration">
+                  <span>Anlerndauer</span>
+                  <span class="control-value" id="valCalibDuration">3.5 s</span>
+                </label>
+                <input id="rangeCalibDuration" class="control-range" type="range" min="1.5" max="10.0" step="0.5" value="3.5" />
+              </div>
+
+              <div class="control-group">
+                <label class="control-label" for="rangeMinSpeech">
+                  <span>Min. Sprachzeit</span>
+                  <span class="control-value" id="valMinSpeech">1.2 s</span>
+                </label>
+                <input id="rangeMinSpeech" class="control-range" type="range" min="0.4" max="4.0" step="0.2" value="1.2" />
+              </div>
+
+              <div class="control-group">
+                <label class="control-label" for="rangeMaxWait">
+                  <span>Max. Wartezeit (Timeout)</span>
+                  <span class="control-value" id="valMaxWait">10.0 s</span>
+                </label>
+                <input id="rangeMaxWait" class="control-range" type="range" min="4.0" max="20.0" step="1.0" value="10.0" />
+              </div>
+
+              <div class="control-group">
+                <label class="control-label" for="rangeSweetSpot">
+                  <span>Ziel-Aussteuerung (Sweet-Spot)</span>
+                  <span class="control-value" id="valSweetSpot">82 %</span>
+                </label>
+                <input id="rangeSweetSpot" class="control-range" type="range" min="50" max="95" step="1" value="82" />
+              </div>
+
+              <div class="control-group">
+                <label class="control-label" for="rangeNoisePercentile">
+                  <span>Rausch-Perzentil</span>
+                  <span class="control-value" id="valNoisePercentile">P20</span>
+                </label>
+                <input id="rangeNoisePercentile" class="control-range" type="range" min="5" max="40" step="1" value="20" />
+              </div>
+
+              <div class="control-group">
+                <label class="control-label" for="rangePeakPercentile">
+                  <span>Sprach-Perzentil</span>
+                  <span class="control-value" id="valPeakPercentile">P92</span>
+                </label>
+                <input id="rangePeakPercentile" class="control-range" type="range" min="75" max="98" step="1" value="92" />
+              </div>
+            </div>
+
+            <div class="calibration-footer">
+              <span class="calibration-hint">Änderungen gelten sofort für die laufende oder nächste Anlernphase.</span>
+              <button type="button" id="btnRecalibrateInline" class="btn btn--subtle" title="Anlernphase jetzt starten (R)">Anlernphase jetzt starten</button>
+            </div>
+          </div>
+        </details>
 
         <div class="status-bar" id="statusBar" data-state="idle" role="status" aria-live="polite">
           <span class="status-dot" aria-hidden="true"></span>
@@ -655,6 +862,33 @@
           },
         };
 
+        const AUTO_CONFIG = {
+          bufferSize: 256,
+          calibrationDurationMs: 3500,
+          maxWaitForSpeechMs: 10000,
+          minSpeechActiveMs: 1200,
+          targetSweetSpot: 0.82,
+          noisePercentile: 0.2,
+          peakPercentile: 0.92,
+          evalIntervalMs: 250,
+          uiUpdateIntervalMs: 250,
+          trackUpTauSec: 3.5,
+          trackDownTauSec: 12.0,
+          trackNoiseTauSec: 8.0,
+          envelopeAttackSec: 0.05,
+          envelopeDecaySec: 0.4,
+          minDynamicSpan: 0.07,
+          minSpeechPeak: 0.14,
+          speechActiveMargin: 0.06,
+          speechHangoverMs: 180,
+          trackingSpeechMargin: 0.03,
+          safeStartGate: 0.06,
+          safeStartGain: 1.8,
+          safeStartAttack: 35,
+          safeStartRelease: 180,
+          maxAutoEffGain: 7.5,
+        };
+
         const DEBUG_CONFIG = {
           enabled: true,
           levelIntervalMs: 500,
@@ -682,10 +916,18 @@
           freqLayout: 'A',
           align: 'center',
           profile: 'classic',
+          autoMode: true,
+          intensity: 100,
           gain: 1.8,
           gate: 0.06,
           attack: 35,
           release: 180,
+          calibDurationSec: 3.5,
+          minSpeechSec: 1.2,
+          maxWaitSec: 10.0,
+          targetSweetSpot: 82,
+          noisePercentile: 20,
+          peakPercentile: 92,
           deviceId: '',
         });
 
@@ -700,6 +942,9 @@
           ledMatrix: document.getElementById('ledMatrix'),
           btnMic: document.getElementById('btnMic'),
           btnTest: document.getElementById('btnTest'),
+          btnAuto: document.getElementById('btnAuto'),
+          btnRecalibrate: document.getElementById('btnRecalibrate'),
+          btnRecalibrateInline: document.getElementById('btnRecalibrateInline'),
           btnDisplayMode: document.getElementById('btnDisplayMode'),
           btnReset: document.getElementById('btnReset'),
           displayModeBar: document.getElementById('displayModeBar'),
@@ -710,14 +955,33 @@
           selectFreqLayout: document.getElementById('selectFreqLayout'),
           selectAlign: document.getElementById('selectAlign'),
           selectProfile: document.getElementById('selectProfile'),
+          rangeIntensity: document.getElementById('rangeIntensity'),
           rangeGain: document.getElementById('rangeGain'),
           rangeGate: document.getElementById('rangeGate'),
           rangeAttack: document.getElementById('rangeAttack'),
           rangeRelease: document.getElementById('rangeRelease'),
+          valIntensity: document.getElementById('valIntensity'),
           valGain: document.getElementById('valGain'),
           valGate: document.getElementById('valGate'),
           valAttack: document.getElementById('valAttack'),
           valRelease: document.getElementById('valRelease'),
+          groupGain: document.getElementById('groupGain'),
+          groupGate: document.getElementById('groupGate'),
+          groupAttack: document.getElementById('groupAttack'),
+          groupRelease: document.getElementById('groupRelease'),
+          calibrationSummaryMeta: document.getElementById('calibrationSummaryMeta'),
+          rangeCalibDuration: document.getElementById('rangeCalibDuration'),
+          rangeMinSpeech: document.getElementById('rangeMinSpeech'),
+          rangeMaxWait: document.getElementById('rangeMaxWait'),
+          rangeSweetSpot: document.getElementById('rangeSweetSpot'),
+          rangeNoisePercentile: document.getElementById('rangeNoisePercentile'),
+          rangePeakPercentile: document.getElementById('rangePeakPercentile'),
+          valCalibDuration: document.getElementById('valCalibDuration'),
+          valMinSpeech: document.getElementById('valMinSpeech'),
+          valMaxWait: document.getElementById('valMaxWait'),
+          valSweetSpot: document.getElementById('valSweetSpot'),
+          valNoisePercentile: document.getElementById('valNoisePercentile'),
+          valPeakPercentile: document.getElementById('valPeakPercentile'),
           statusBar: document.getElementById('statusBar'),
           statusText: document.getElementById('statusText'),
         };
@@ -838,12 +1102,490 @@
           }
         }
 
-        function setStatus(type, message) {
+        /* ===================================================================
+         Automatik-Engine: Vorallozierte Puffer & Zustand (0 Alloc / Frame)
+         =================================================================== */
+        const calibRmsBuffer = new Float32Array(AUTO_CONFIG.bufferSize);
+        const calibFreqBuffer = new Float32Array(AUTO_CONFIG.bufferSize);
+        const calibScratchBuffer = new Float32Array(AUTO_CONFIG.bufferSize);
+        const SHELL_GAPS = [132, 57, 23, 10, 4, 1];
+
+        function createAutoChannelState() {
+          return {
+            noiseFloor: 0.03,
+            speechPeak: 0.55,
+            speechEnvelope: 0.55,
+            baseGate: AUTO_CONFIG.safeStartGate,
+            baseGain: AUTO_CONFIG.safeStartGain,
+          };
+        }
+
+        const autoState = {
+          phase: 'idle', // "idle" | "calibrating" | "tracking"
+          pendingCalibration: false,
+          elapsedMs: 0,
+          speechActiveMs: 0,
+          speechHangoverMs: 0,
+          sampleAccumMs: 0,
+          evalAccumMs: 0,
+          writeIndex: 0,
+          sampleCount: 0,
+          waitingForSpeechLogged: false,
+          lastUiUpdateMs: 0,
+          prevLead: 0,
+          transientSum: 0,
+          transientCount: 0,
+          baseAttack: AUTO_CONFIG.safeStartAttack,
+          baseRelease: AUTO_CONFIG.safeStartRelease,
+          rms: createAutoChannelState(),
+          freq: createAutoChannelState(),
+        };
+
+        const effectiveDynamics = {
+          gate: DEFAULT_SETTINGS.gate,
+          gain: DEFAULT_SETTINGS.gain,
+          attack: DEFAULT_SETTINGS.attack,
+          release: DEFAULT_SETTINGS.release,
+          sideScale: 0.75,
+        };
+
+        const targetLevels = {
+          left: 0,
+          center: 0,
+          right: 0,
+        };
+
+        const autoParamsScratch = {
+          baseGate: AUTO_CONFIG.safeStartGate,
+          baseGain: AUTO_CONFIG.safeStartGain,
+        };
+
+        const calibConfigScratch = {
+          durationMs: AUTO_CONFIG.calibrationDurationMs,
+          minSpeechActiveMs: AUTO_CONFIG.minSpeechActiveMs,
+          maxWaitForSpeechMs: AUTO_CONFIG.maxWaitForSpeechMs,
+          targetSweetSpot: AUTO_CONFIG.targetSweetSpot,
+          noisePercentile: AUTO_CONFIG.noisePercentile,
+          peakPercentile: AUTO_CONFIG.peakPercentile,
+        };
+
+        function clamp(value, min, max) {
+          return Math.min(max, Math.max(min, value));
+        }
+
+        function sortFloat32Slice(arr, count) {
+          for (let g = 0; g < SHELL_GAPS.length; g += 1) {
+            const gap = SHELL_GAPS[g];
+            if (gap >= count) {
+              continue;
+            }
+            for (let i = gap; i < count; i += 1) {
+              const temp = arr[i];
+              let j = i;
+              while (j >= gap && arr[j - gap] > temp) {
+                arr[j] = arr[j - gap];
+                j -= gap;
+              }
+              arr[j] = temp;
+            }
+          }
+        }
+
+        function computePercentile(buffer, count, p) {
+          if (count <= 0) {
+            return 0;
+          }
+          const safeCount = Math.min(count, calibScratchBuffer.length);
+          for (let i = 0; i < safeCount; i += 1) {
+            calibScratchBuffer[i] = buffer[i];
+          }
+          sortFloat32Slice(calibScratchBuffer, safeCount);
+          const idx = clamp(p, 0, 1) * (safeCount - 1);
+          const lo = Math.floor(idx);
+          const hi = Math.min(safeCount - 1, lo + 1);
+          const frac = idx - lo;
+          return calibScratchBuffer[lo] + (calibScratchBuffer[hi] - calibScratchBuffer[lo]) * frac;
+        }
+
+        function getAutoCalibrationConfig() {
+          const durationMs = clamp(settings.calibDurationSec, 1.5, 10.0) * 1000;
+          const maxWaitForSpeechMs = Math.max(durationMs, clamp(settings.maxWaitSec, 4.0, 20.0) * 1000);
+          const minSpeechActiveMs = Math.min(maxWaitForSpeechMs, clamp(settings.minSpeechSec, 0.4, 4.0) * 1000);
+          calibConfigScratch.durationMs = durationMs;
+          calibConfigScratch.minSpeechActiveMs = minSpeechActiveMs;
+          calibConfigScratch.maxWaitForSpeechMs = maxWaitForSpeechMs;
+          calibConfigScratch.targetSweetSpot = clamp(settings.targetSweetSpot / 100, 0.5, 0.95);
+          calibConfigScratch.noisePercentile = clamp(settings.noisePercentile / 100, 0.05, 0.4);
+          calibConfigScratch.peakPercentile = clamp(settings.peakPercentile / 100, 0.75, 0.98);
+          return calibConfigScratch;
+        }
+
+        function computeAutoBaseParams(noiseFloor, speechPeak, targetSweetSpot) {
+          const baseGate = clamp(noiseFloor * 1.25 + 0.025, 0.01, 0.35);
+          const usableSpan = Math.max(0.08, speechPeak - baseGate);
+          const rawAutoGain = (targetSweetSpot * (1 - baseGate)) / usableSpan;
+          autoParamsScratch.baseGate = baseGate;
+          autoParamsScratch.baseGain = clamp(rawAutoGain, 0.6, 5.0);
+          return autoParamsScratch;
+        }
+
+        function computeAutoAttackRelease() {
+          const avgSlope = autoState.transientCount > 0 ? autoState.transientSum / autoState.transientCount : 1.5;
+          const percussiveness = clamp((avgSlope - 0.8) / 3.2, 0, 1);
+          autoState.baseAttack = Math.round((45 - percussiveness * 20) / 5) * 5;
+          autoState.baseRelease = Math.round((220 - percussiveness * 60) / 10) * 10;
+        }
+
+        function getActiveAutoChannel() {
+          return settings.mode === 'freq' ? autoState.freq : autoState.rms;
+        }
+
+        function getEffectiveDynamics() {
+          const intensity = clamp(settings.intensity / 100, 0.25, 2.0);
+          const gateShift = (1 - intensity) * 0.035;
+          let baseGate;
+          let baseGain;
+          let baseAttack;
+          let baseRelease;
+          let minGate;
+
+          if (settings.autoMode) {
+            const channel = getActiveAutoChannel();
+            baseGate = channel.baseGate;
+            baseGain = channel.baseGain;
+            baseAttack = autoState.baseAttack;
+            baseRelease = autoState.baseRelease;
+            minGate = 0.005;
+          } else {
+            baseGate = settings.gate;
+            baseGain = settings.gain;
+            baseAttack = settings.attack;
+            baseRelease = settings.release;
+            minGate = 0.0;
+          }
+
+          effectiveDynamics.gate = clamp(baseGate + gateShift, minGate, 0.4);
+          effectiveDynamics.gain = clamp(baseGain * Math.pow(intensity, 0.95), 0.3, AUTO_CONFIG.maxAutoEffGain);
+          effectiveDynamics.sideScale = clamp(0.75 * (0.8 + 0.2 * intensity), 0.55, 0.92);
+          effectiveDynamics.attack = baseAttack;
+          effectiveDynamics.release = clamp(Math.round(baseRelease * (0.85 + 0.15 * intensity)), 40, 600);
+          return effectiveDynamics;
+        }
+
+        function resetAutoChannel(channel) {
+          channel.noiseFloor = 0.03;
+          channel.speechPeak = 0.55;
+          channel.speechEnvelope = 0.55;
+          channel.baseGate = AUTO_CONFIG.safeStartGate;
+          channel.baseGain = AUTO_CONFIG.safeStartGain;
+        }
+
+        function resetAutoState() {
+          autoState.phase = 'idle';
+          autoState.elapsedMs = 0;
+          autoState.speechActiveMs = 0;
+          autoState.speechHangoverMs = 0;
+          autoState.sampleAccumMs = 0;
+          autoState.evalAccumMs = 0;
+          autoState.writeIndex = 0;
+          autoState.sampleCount = 0;
+          autoState.waitingForSpeechLogged = false;
+          autoState.prevLead = 0;
+          autoState.transientSum = 0;
+          autoState.transientCount = 0;
+          autoState.baseAttack = AUTO_CONFIG.safeStartAttack;
+          autoState.baseRelease = AUTO_CONFIG.safeStartRelease;
+          resetAutoChannel(autoState.rms);
+          resetAutoChannel(autoState.freq);
+        }
+
+        function startAutoCalibration(reason = 'manual') {
+          if (state.sourceMode === 'idle') {
+            autoState.pendingCalibration = true;
+            updateButtons();
+            return;
+          }
+
+          resetAutoState();
+          autoState.pendingCalibration = false;
+          autoState.phase = 'calibrating';
+
+          const cfg = getAutoCalibrationConfig();
+          debugLog('Auto', 'Kalibrierung gestartet', {
+            sourceMode: state.sourceMode,
+            mode: settings.mode,
+            reason,
+            durationMs: cfg.durationMs,
+            minSpeechActiveMs: cfg.minSpeechActiveMs,
+            maxWaitForSpeechMs: cfg.maxWaitForSpeechMs,
+            targetSweetSpot: cfg.targetSweetSpot,
+            noisePercentile: cfg.noisePercentile,
+            peakPercentile: cfg.peakPercentile,
+          });
+
+          setStatus('calibrating', 'Automatik lernt Pegel an (0 %) – bitte kurz normal sprechen …');
+          syncAutoControlsVisualState();
+          syncAutoLiveUi(performance.now(), true);
+          updateButtons();
+        }
+
+        function evaluateCalibrationChannel(buffer, channel, cfg, blend) {
+          const count = autoState.sampleCount;
+          if (count < 4) {
+            return { noiseFloor: channel.noiseFloor, speechPeak: channel.speechPeak, dynamicSpan: 0 };
+          }
+          const noiseFloor = computePercentile(buffer, count, cfg.noisePercentile);
+          const speechPeak = computePercentile(buffer, count, cfg.peakPercentile);
+          const dynamicSpan = Math.max(0, speechPeak - noiseFloor);
+
+          channel.noiseFloor = noiseFloor;
+          channel.speechPeak = Math.max(speechPeak, noiseFloor + 0.08);
+          channel.speechEnvelope = channel.speechPeak;
+
+          if (dynamicSpan >= 0.05 || speechPeak >= 0.12) {
+            const params = computeAutoBaseParams(noiseFloor, channel.speechPeak, cfg.targetSweetSpot);
+            channel.baseGate = AUTO_CONFIG.safeStartGate + (params.baseGate - AUTO_CONFIG.safeStartGate) * blend;
+            channel.baseGain = AUTO_CONFIG.safeStartGain + (params.baseGain - AUTO_CONFIG.safeStartGain) * blend;
+          }
+
+          return { noiseFloor, speechPeak, dynamicSpan };
+        }
+
+        function finishAutoCalibration(usedFallback, rmsStats, freqStats) {
+          const cfg = getAutoCalibrationConfig();
+
+          if (usedFallback) {
+            const applyFallback = (channel, stats) => {
+              const fallbackNoise = Number.isFinite(stats.noiseFloor) ? stats.noiseFloor : 0.03;
+              channel.noiseFloor = clamp(fallbackNoise, 0, 0.25);
+              channel.baseGate = clamp(Math.max(DEFAULT_SETTINGS.gate, fallbackNoise * 1.25 + 0.025), 0.01, 0.35);
+              channel.baseGain = DEFAULT_SETTINGS.gain;
+              channel.speechPeak = clamp(channel.baseGate + 0.45, 0.25, 0.9);
+              channel.speechEnvelope = channel.speechPeak;
+            };
+            applyFallback(autoState.rms, rmsStats);
+            applyFallback(autoState.freq, freqStats);
+            autoState.baseAttack = DEFAULT_SETTINGS.attack;
+            autoState.baseRelease = DEFAULT_SETTINGS.release;
+          } else {
+            const finalizeChannel = (channel, stats) => {
+              channel.noiseFloor = clamp(stats.noiseFloor, 0, 0.28);
+              channel.speechPeak = Math.max(stats.speechPeak, channel.noiseFloor + 0.08);
+              channel.speechEnvelope = channel.speechPeak;
+              const params = computeAutoBaseParams(channel.noiseFloor, channel.speechPeak, cfg.targetSweetSpot);
+              channel.baseGate = params.baseGate;
+              channel.baseGain = params.baseGain;
+            };
+            finalizeChannel(autoState.rms, rmsStats);
+            finalizeChannel(autoState.freq, freqStats);
+            computeAutoAttackRelease();
+          }
+
+          autoState.phase = 'tracking';
+
+          const activeChannel = getActiveAutoChannel();
+          const activeStats = settings.mode === 'freq' ? freqStats : rmsStats;
+          const dyn = getEffectiveDynamics();
+
+          debugLog('Auto', 'Kalibrierung abgeschlossen', {
+            sourceMode: state.sourceMode,
+            mode: settings.mode,
+            usedFallback,
+            elapsedMs: Math.round(autoState.elapsedMs),
+            speechActiveMs: Math.round(autoState.speechActiveMs),
+            sampleCount: autoState.sampleCount,
+            noiseFloor: Number(activeStats.noiseFloor.toFixed(4)),
+            speechPeak: Number(activeStats.speechPeak.toFixed(4)),
+            dynamicSpan: Number(activeStats.dynamicSpan.toFixed(4)),
+            baseGate: Number(activeChannel.baseGate.toFixed(4)),
+            baseGain: Number(activeChannel.baseGain.toFixed(3)),
+            baseAttack: autoState.baseAttack,
+            baseRelease: autoState.baseRelease,
+            effGate: Number(dyn.gate.toFixed(4)),
+            effGain: Number(dyn.gain.toFixed(3)),
+            intensity: settings.intensity,
+            rmsStats: {
+              noiseFloor: Number(rmsStats.noiseFloor.toFixed(4)),
+              speechPeak: Number(rmsStats.speechPeak.toFixed(4)),
+              dynamicSpan: Number(rmsStats.dynamicSpan.toFixed(4)),
+              baseGate: Number(autoState.rms.baseGate.toFixed(4)),
+              baseGain: Number(autoState.rms.baseGain.toFixed(3)),
+            },
+            freqStats: {
+              noiseFloor: Number(freqStats.noiseFloor.toFixed(4)),
+              speechPeak: Number(freqStats.speechPeak.toFixed(4)),
+              dynamicSpan: Number(freqStats.dynamicSpan.toFixed(4)),
+              baseGate: Number(autoState.freq.baseGate.toFixed(4)),
+              baseGain: Number(autoState.freq.baseGain.toFixed(3)),
+            },
+          });
+
+          const statusType = state.sourceMode === 'mic' ? 'active' : 'test';
+          const sourceLabel = state.sourceMode === 'mic' ? 'Mikrofon aktiv' : 'Testmodus aktiv';
+          if (usedFallback) {
+            setStatus(
+              statusType,
+              `${sourceLabel} – Kein Sprachsignal erkannt, Standardwerte aktiv (Gate ${dyn.gate.toFixed(2)} · Gain ${dyn.gain.toFixed(1)}× · Intensität ${settings.intensity} %).`,
+            );
+          } else {
+            setStatus(
+              statusType,
+              `${sourceLabel} – Automatik eingemessen (Gate ${dyn.gate.toFixed(2)} · Gain ${dyn.gain.toFixed(1)}× · Intensität ${settings.intensity} %).`,
+            );
+          }
+
+          syncAutoLiveUi(performance.now(), true);
+          updateButtons();
+        }
+
+        function updateAutoCalibration(dtSec, leadRms, leadFreq) {
+          const dtMs = dtSec * 1000;
+          const cfg = getAutoCalibrationConfig();
+          const activeLead = settings.mode === 'freq' ? leadFreq : leadRms;
+          const activeChannel = getActiveAutoChannel();
+
+          autoState.elapsedMs += dtMs;
+          autoState.sampleAccumMs += dtMs;
+          autoState.evalAccumMs += dtMs;
+
+          // Stride skaliert dynamisch, sodass 256 Ringpuffer-Slots die gesamte Anlerndauer abdecken (60/120/240 Hz)
+          const sampleIntervalMs = Math.max(16, cfg.durationMs / 220);
+          if (autoState.sampleCount === 0 || autoState.sampleAccumMs >= sampleIntervalMs) {
+            autoState.sampleAccumMs = 0;
+            calibRmsBuffer[autoState.writeIndex] = leadRms;
+            calibFreqBuffer[autoState.writeIndex] = leadFreq;
+            autoState.writeIndex = (autoState.writeIndex + 1) % AUTO_CONFIG.bufferSize;
+            if (autoState.sampleCount < AUTO_CONFIG.bufferSize) {
+              autoState.sampleCount += 1;
+            }
+          }
+
+          // Sprachaktivitäts-Erkennung mit kurzem VAD-Hangover (überbrückt Konsonanten-Lücken zwischen Silben, nicht echte Pausen)
+          const activeThreshold = Math.max(AUTO_CONFIG.speechActiveMargin, activeChannel.noiseFloor + AUTO_CONFIG.speechActiveMargin);
+          if (activeLead > activeThreshold) {
+            autoState.speechHangoverMs = AUTO_CONFIG.speechHangoverMs;
+            autoState.speechActiveMs += dtMs;
+          } else if (autoState.speechHangoverMs > 0) {
+            autoState.speechHangoverMs = Math.max(0, autoState.speechHangoverMs - dtMs);
+            autoState.speechActiveMs += dtMs;
+          }
+
+          const rise = activeLead - autoState.prevLead;
+          if (rise > 0.008 && activeLead > activeChannel.noiseFloor + 0.03 && dtSec > 0.001) {
+            autoState.transientSum += rise / dtSec;
+            autoState.transientCount += 1;
+          }
+          autoState.prevLead = activeLead;
+
+          const reachedDuration = autoState.elapsedMs >= cfg.durationMs;
+          const reachedTimeout = autoState.elapsedMs >= cfg.maxWaitForSpeechMs;
+
+          if (autoState.evalAccumMs < AUTO_CONFIG.evalIntervalMs && !reachedDuration && !reachedTimeout) {
+            return;
+          }
+          autoState.evalAccumMs = 0;
+
+          const progress = clamp(autoState.elapsedMs / cfg.durationMs, 0, 1);
+          const blend = clamp(progress, 0.15, 1);
+          const rmsStats = evaluateCalibrationChannel(calibRmsBuffer, autoState.rms, cfg, blend);
+          const freqStats = evaluateCalibrationChannel(calibFreqBuffer, autoState.freq, cfg, blend);
+          const activeStats = settings.mode === 'freq' ? freqStats : rmsStats;
+
+          if (autoState.transientCount >= 6) {
+            computeAutoAttackRelease();
+          }
+
+          const isSilence =
+            activeStats.dynamicSpan < AUTO_CONFIG.minDynamicSpan && activeStats.speechPeak < AUTO_CONFIG.minSpeechPeak;
+          const noModulation = activeStats.dynamicSpan < AUTO_CONFIG.minDynamicSpan;
+          const hasEnoughSpeech = autoState.speechActiveMs >= cfg.minSpeechActiveMs;
+
+          if (reachedTimeout) {
+            finishAutoCalibration(isSilence || noModulation, rmsStats, freqStats);
+            return;
+          }
+
+          if (reachedDuration) {
+            if (!isSilence && !noModulation && hasEnoughSpeech) {
+              finishAutoCalibration(false, rmsStats, freqStats);
+              return;
+            }
+
+            if (!autoState.waitingForSpeechLogged) {
+              autoState.waitingForSpeechLogged = true;
+              debugLog('Auto', 'Zwischenstand / Warte auf Sprache', {
+                elapsedMs: Math.round(autoState.elapsedMs),
+                speechActiveMs: Math.round(autoState.speechActiveMs),
+                requiredSpeechMs: cfg.minSpeechActiveMs,
+                noiseFloor: Number(activeStats.noiseFloor.toFixed(4)),
+                speechPeak: Number(activeStats.speechPeak.toFixed(4)),
+                dynamicSpan: Number(activeStats.dynamicSpan.toFixed(4)),
+                sampleCount: autoState.sampleCount,
+              });
+            }
+
+            setStatus('calibrating', 'Automatik wartet auf Sprachsignal – bitte kurz sprechen …', { silent: true });
+            return;
+          }
+
+          const pct = Math.min(99, Math.round(progress * 100));
+          setStatus('calibrating', `Automatik lernt Pegel an (${pct} %) – bitte kurz normal sprechen …`, { silent: true });
+        }
+
+        function updateAutoTracking(dtSec, activeLead) {
+          const channel = getActiveAutoChannel();
+          const cfg = getAutoCalibrationConfig();
+          const dyn = getEffectiveDynamics();
+
+          if (activeLead > dyn.gate + AUTO_CONFIG.trackingSpeechMargin) {
+            // Sprachaktiv: erst Kurzzeit-Spitzenhüllkurve, dann asymmetrische Nachführung (tauUp = 3.5 s / tauDown = 12 s)
+            const envTau =
+              activeLead > channel.speechEnvelope ? AUTO_CONFIG.envelopeAttackSec : AUTO_CONFIG.envelopeDecaySec;
+            const envCoeff = 1 - Math.exp(-dtSec / envTau);
+            channel.speechEnvelope += (activeLead - channel.speechEnvelope) * envCoeff;
+
+            const targetPeak = Math.max(channel.speechEnvelope, activeLead);
+            const tau = targetPeak > channel.speechPeak ? AUTO_CONFIG.trackUpTauSec : AUTO_CONFIG.trackDownTauSec;
+            const peakCoeff = 1 - Math.exp(-dtSec / tau);
+            channel.speechPeak = clamp(
+              channel.speechPeak + (targetPeak - channel.speechPeak) * peakCoeff,
+              channel.noiseFloor + 0.08,
+              1.0,
+            );
+          } else if (activeLead <= dyn.gate) {
+            // Sprechpause: speechPeak bleibt eingefroren (0 Drift -> kein Pumpen); noiseFloor adaptiert sehr langsam
+            const noiseCoeff = 1 - Math.exp(-dtSec / AUTO_CONFIG.trackNoiseTauSec);
+            const nextNoise = channel.noiseFloor + (activeLead - channel.noiseFloor) * noiseCoeff;
+            channel.noiseFloor = clamp(nextNoise, 0, Math.min(0.28, channel.speechPeak * 0.55));
+          }
+
+          const params = computeAutoBaseParams(channel.noiseFloor, channel.speechPeak, cfg.targetSweetSpot);
+          channel.baseGate = params.baseGate;
+          channel.baseGain = params.baseGain;
+        }
+
+        function stepAutoEngine(dtSec, leadRms, leadFreq) {
+          if (!settings.autoMode || state.sourceMode === 'idle') {
+            return;
+          }
+
+          if (autoState.phase === 'calibrating') {
+            updateAutoCalibration(dtSec, leadRms, leadFreq);
+          } else if (autoState.phase === 'tracking') {
+            const activeLead = settings.mode === 'freq' ? leadFreq : leadRms;
+            updateAutoTracking(dtSec, activeLead);
+          }
+        }
+
+        function setStatus(type, message, { silent = false } = {}) {
           const prevType = dom.statusBar.dataset.state || '';
           const prevMessage = dom.statusText.textContent || '';
+          if (prevType === type && prevMessage === message) {
+            return;
+          }
           dom.statusBar.dataset.state = type;
           dom.statusText.textContent = message;
-          if (prevType !== type || prevMessage !== message) {
+          if (!silent) {
             debugLog('Status', `[${prevType || 'init'} -> ${type}] ${message}`);
           }
         }
@@ -1045,8 +1787,6 @@
         function computeTargetLevels(dtSec) {
           const mode = settings.mode;
           const layout = settings.freqLayout;
-          const gain = settings.gain;
-          const gate = settings.gate;
 
           // 1. Testmodus: synthetische Sprachhüllkurve ohne Mikrofon
           if (state.sourceMode === 'test') {
@@ -1060,40 +1800,45 @@
               telemetry.peakTestRaw = base;
             }
 
-            if (mode === 'freq') {
-              const low = base * (0.6 + 0.4 * Math.abs(Math.sin(t * 3.1)));
-              const mid = base;
-              const high = base * (0.5 + 0.5 * Math.abs(Math.cos(t * 9.4)));
+            const low = base * (0.6 + 0.4 * Math.abs(Math.sin(t * 3.1)));
+            const mid = base;
+            const high = base * (0.5 + 0.5 * Math.abs(Math.cos(t * 9.4)));
+            const leadFreq = Math.max(low, mid, high);
 
+            stepAutoEngine(dtSec, base, leadFreq);
+            const dyn = getEffectiveDynamics();
+
+            if (mode === 'freq') {
               if (layout === 'A') {
-                const sideLevel = applyGateAndGain((low * 0.55 + high * 0.45) * 0.85, gate, gain);
-                return {
-                  left: sideLevel,
-                  center: applyGateAndGain(mid, gate, gain),
-                  right: sideLevel,
-                };
+                const sideFactor = 0.85 * (dyn.sideScale / 0.75);
+                const sideLevel = applyGateAndGain((low * 0.55 + high * 0.45) * sideFactor, dyn.gate, dyn.gain);
+                targetLevels.left = sideLevel;
+                targetLevels.center = applyGateAndGain(mid, dyn.gate, dyn.gain);
+                targetLevels.right = sideLevel;
+                return targetLevels;
               }
 
-              return {
-                left: applyGateAndGain(low, gate, gain),
-                center: applyGateAndGain(mid, gate, gain),
-                right: applyGateAndGain(high, gate, gain),
-              };
+              targetLevels.left = applyGateAndGain(low, dyn.gate, dyn.gain);
+              targetLevels.center = applyGateAndGain(mid, dyn.gate, dyn.gain);
+              targetLevels.right = applyGateAndGain(high, dyn.gate, dyn.gain);
+              return targetLevels;
             }
 
-            const mainLevel = applyGateAndGain(base, gate, gain);
+            const mainLevel = applyGateAndGain(base, dyn.gate, dyn.gain);
             const sideFollow = smoothSideFollow(mainLevel, dtSec, AUDIO_CONFIG.sideFollowRateTest);
-            return {
-              left: sideFollow * 0.75,
-              center: mainLevel,
-              right: sideFollow * 0.75,
-            };
+            targetLevels.left = sideFollow * dyn.sideScale;
+            targetLevels.center = mainLevel;
+            targetLevels.right = sideFollow * dyn.sideScale;
+            return targetLevels;
           }
 
           // 2. Standby
           if (state.sourceMode !== 'mic' || !state.analyser) {
             state.delayedSideLevel = 0;
-            return { left: 0, center: 0, right: 0 };
+            targetLevels.left = 0;
+            targetLevels.center = 0;
+            targetLevels.right = 0;
+            return targetLevels;
           }
 
           // Rohpegel (RMS & dBFS) immer erfassen – dient im RMS-Modus als Basis und im FFT-Modus zusätzlich fürs Debugging
@@ -1114,61 +1859,66 @@
             telemetry.peakNormalized = normalizedRms;
           }
 
+          // FFT-Daten im Frequenz-Modus sowie parallel während der Anlernphase auswerten (ermöglicht Moduswechsel ohne Neukalibrierung)
+          const needFreqData = mode === 'freq' || (settings.autoMode && autoState.phase === 'calibrating');
+          let lowBalanced = 0;
+          let midBalanced = 0;
+          let highBalanced = 0;
+          let leadFreq = normalizedRms;
+
+          if (needFreqData && state.freqData) {
+            state.analyser.getByteFrequencyData(state.freqData);
+            const bands = state.freqBands || DEFAULT_FREQ_BANDS;
+            const lowRaw = averageBand(state.freqData, bands.low.start, bands.low.end);
+            const midRaw = averageBand(state.freqData, bands.mid.start, bands.mid.end);
+            const highRaw = averageBand(state.freqData, bands.high.start, bands.high.end);
+
+            if (mode === 'freq') {
+              const maxFreqByte = maxByteValue(state.freqData);
+              if (lowRaw > telemetry.peakLowRaw) telemetry.peakLowRaw = lowRaw;
+              if (midRaw > telemetry.peakMidRaw) telemetry.peakMidRaw = midRaw;
+              if (highRaw > telemetry.peakHighRaw) telemetry.peakHighRaw = highRaw;
+              if (maxFreqByte > telemetry.peakMaxFreqByte) telemetry.peakMaxFreqByte = maxFreqByte;
+            }
+
+            // Sprachgewichtete Band-Balance passend zum dBFS-RMS-Pegel (-80..-20 dB)
+            lowBalanced = lowRaw * 0.75;
+            midBalanced = midRaw * 0.95;
+            highBalanced = highRaw * 1.25;
+            leadFreq = Math.max(lowBalanced, midBalanced * 1.05, highBalanced);
+          }
+
+          stepAutoEngine(dtSec, normalizedRms, leadFreq);
+          const dyn = getEffectiveDynamics();
+
           // 3. Echtes Mikrofonsignal – Modus Lautstärke (RMS, logarithmisch über dBFS normiert)
           if (mode === 'rms') {
-            const mainLevel = applyGateAndGain(normalizedRms, gate, gain);
+            const mainLevel = applyGateAndGain(normalizedRms, dyn.gate, dyn.gain);
             const sideFollow = smoothSideFollow(mainLevel, dtSec, AUDIO_CONFIG.sideFollowRateMic);
 
-            return {
-              left: sideFollow * 0.75,
-              center: mainLevel,
-              right: sideFollow * 0.75,
-            };
+            targetLevels.left = sideFollow * dyn.sideScale;
+            targetLevels.center = mainLevel;
+            targetLevels.right = sideFollow * dyn.sideScale;
+            return targetLevels;
           }
 
           // 4. Echtes Mikrofonsignal – Modus Frequenz (FFT)
-          state.analyser.getByteFrequencyData(state.freqData);
-          const bands = state.freqBands || DEFAULT_FREQ_BANDS;
-          const lowRaw = averageBand(state.freqData, bands.low.start, bands.low.end);
-          const midRaw = averageBand(state.freqData, bands.mid.start, bands.mid.end);
-          const highRaw = averageBand(state.freqData, bands.high.start, bands.high.end);
-          const maxFreqByte = maxByteValue(state.freqData);
-
-          if (lowRaw > telemetry.peakLowRaw) {
-            telemetry.peakLowRaw = lowRaw;
-          }
-          if (midRaw > telemetry.peakMidRaw) {
-            telemetry.peakMidRaw = midRaw;
-          }
-          if (highRaw > telemetry.peakHighRaw) {
-            telemetry.peakHighRaw = highRaw;
-          }
-          if (maxFreqByte > telemetry.peakMaxFreqByte) {
-            telemetry.peakMaxFreqByte = maxFreqByte;
-          }
-
-          // Sprachgewichtete Band-Balance passend zum dBFS-RMS-Pegel (-80..-20 dB)
-          const lowBalanced = lowRaw * 0.75;
-          const midBalanced = midRaw * 0.95;
-          const highBalanced = highRaw * 1.25;
-
           if (layout === 'A') {
             // Option A (Klassisch / Symmetrisch): Mitte = Sprache, außen symmetrisch aus Tiefen & Höhen
-            const sideRaw = (lowBalanced * 0.55 + highBalanced * 0.45) * 0.85;
-            const sideLevel = applyGateAndGain(sideRaw, gate, gain);
-            return {
-              left: sideLevel,
-              center: applyGateAndGain(midBalanced * 1.05, gate, gain),
-              right: sideLevel,
-            };
+            const sideFactor = 0.85 * (dyn.sideScale / 0.75);
+            const sideRaw = (lowBalanced * 0.55 + highBalanced * 0.45) * sideFactor;
+            const sideLevel = applyGateAndGain(sideRaw, dyn.gate, dyn.gain);
+            targetLevels.left = sideLevel;
+            targetLevels.center = applyGateAndGain(midBalanced * 1.05, dyn.gate, dyn.gain);
+            targetLevels.right = sideLevel;
+            return targetLevels;
           }
 
           // Option B (Equalizer): Links = Tiefen, Mitte = Mitten, Rechts = Höhen
-          return {
-            left: applyGateAndGain(lowBalanced, gate, gain),
-            center: applyGateAndGain(midBalanced, gate, gain),
-            right: applyGateAndGain(highBalanced, gate, gain),
-          };
+          targetLevels.left = applyGateAndGain(lowBalanced, dyn.gate, dyn.gain);
+          targetLevels.center = applyGateAndGain(midBalanced, dyn.gate, dyn.gain);
+          targetLevels.right = applyGateAndGain(highBalanced, dyn.gate, dyn.gain);
+          return targetLevels;
         }
 
         function flushLevelTelemetry(now) {
@@ -1185,6 +1935,8 @@
             return;
           }
 
+          const dyn = getEffectiveDynamics();
+          const autoPhase = settings.autoMode ? autoState.phase : 'off';
           const litCenter = estimateLitLeds(telemetry.peakRenderedCenter, 21);
           const litLeft = estimateLitLeds(telemetry.peakRenderedLeft, 16);
           const litRight = estimateLitLeds(telemetry.peakRenderedRight, 16);
@@ -1207,9 +1959,9 @@
               if (telemetry.peakNormalized <= 0.001) {
                 diagnosis = `Rohsignal vorhanden (${telemetry.peakRmsDb.toFixed(1)} dBFS), aber unter rmsMinDb (${AUDIO_CONFIG.rmsMinDb} dB) – zu leise für LEDs`;
               } else if (telemetry.peakTargetCenter <= 0.001) {
-                diagnosis = `Vom Noise-Gate unterdrückt (norm=${telemetry.peakNormalized.toFixed(3)} <= gate=${settings.gate.toFixed(2)})`;
+                diagnosis = `Vom Noise-Gate unterdrückt (norm=${telemetry.peakNormalized.toFixed(3)} <= effGate=${dyn.gate.toFixed(2)})`;
               } else if (maxRendered < 0.05) {
-                diagnosis = `Signal sehr schwach für sichtbare LEDs (target=${maxTarget.toFixed(3)}, rendered=${maxRendered.toFixed(3)}) – Gain erhöhen oder Gate senken`;
+                diagnosis = `Signal sehr schwach für sichtbare LEDs (target=${maxTarget.toFixed(3)}, rendered=${maxRendered.toFixed(3)}) – Intensität/Gain erhöhen oder Gate senken`;
               } else {
                 diagnosis = `LEDs aktiv (~L:${litLeft}/16 C:${litCenter}/21 R:${litRight}/16)`;
               }
@@ -1218,9 +1970,9 @@
               if (telemetry.peakMaxFreqByte === 0) {
                 diagnosis = `Rohsignal (${telemetry.peakRmsDb.toFixed(1)} dBFS), aber alle FFT-Bins unter minDecibels (${AUDIO_CONFIG.minDecibels} dB)`;
               } else if (maxTarget <= 0.001) {
-                diagnosis = `FFT-Signal vom Noise-Gate unterdrückt (maxBand=${peakBandRaw.toFixed(3)} <= gate=${settings.gate.toFixed(2)}, maxBinByte=${telemetry.peakMaxFreqByte}/255)`;
+                diagnosis = `FFT-Signal vom Noise-Gate unterdrückt (maxBand=${peakBandRaw.toFixed(3)} <= effGate=${dyn.gate.toFixed(2)}, maxBinByte=${telemetry.peakMaxFreqByte}/255)`;
               } else if (maxRendered < 0.05) {
-                diagnosis = `FFT-Signal sehr schwach für LEDs (target=${maxTarget.toFixed(3)}, rendered=${maxRendered.toFixed(3)}) – Gain erhöhen oder Gate senken`;
+                diagnosis = `FFT-Signal sehr schwach für LEDs (target=${maxTarget.toFixed(3)}, rendered=${maxRendered.toFixed(3)}) – Intensität/Gain erhöhen oder Gate senken`;
               } else {
                 diagnosis = `LEDs aktiv (FFT ${settings.freqLayout}, ~L:${litLeft}/16 C:${litCenter}/21 R:${litRight}/16)`;
               }
@@ -1228,9 +1980,10 @@
 
             const modeLabel = settings.mode === 'freq' ? `mic/fft-${settings.freqLayout}` : 'mic/rms';
             const summary =
-              `${modeLabel} | rawRms=${telemetry.peakRawRms.toFixed(4)} (${telemetry.peakRmsDb.toFixed(1)} dBFS)` +
+              `${modeLabel} | auto=${autoPhase} intensity=${settings.intensity}%` +
+              ` | rawRms=${telemetry.peakRawRms.toFixed(4)} (${telemetry.peakRmsDb.toFixed(1)} dBFS)` +
               ` | norm=${telemetry.peakNormalized.toFixed(3)}` +
-              ` | gate=${settings.gate.toFixed(2)} gain=${settings.gain.toFixed(1)}×` +
+              ` | effGate=${dyn.gate.toFixed(2)} effGain=${dyn.gain.toFixed(1)}×` +
               ` | target(L/C/R)=${telemetry.peakTargetLeft.toFixed(2)}/${telemetry.peakTargetCenter.toFixed(2)}/${telemetry.peakTargetRight.toFixed(2)}` +
               ` | led(L/C/R)=${telemetry.peakRenderedLeft.toFixed(2)}/${telemetry.peakRenderedCenter.toFixed(2)}/${telemetry.peakRenderedRight.toFixed(2)}` +
               ` | ${diagnosis}`;
@@ -1238,12 +1991,15 @@
             const details = {
               frames: telemetry.frames,
               audioCtxState: ctxState,
+              autoPhase,
+              intensity: settings.intensity,
               rawRmsPeak: Number(telemetry.peakRawRms.toFixed(5)),
               rawRmsLast: Number(telemetry.lastRawRms.toFixed(5)),
               rmsDbPeak: Number(telemetry.peakRmsDb.toFixed(1)),
               normalizedPeak: Number(telemetry.peakNormalized.toFixed(3)),
-              gate: settings.gate,
-              gain: settings.gain,
+              effGate: Number(dyn.gate.toFixed(4)),
+              effGain: Number(dyn.gain.toFixed(3)),
+              sideScale: Number(dyn.sideScale.toFixed(3)),
               targetPeak: {
                 left: Number(telemetry.peakTargetLeft.toFixed(3)),
                 center: Number(telemetry.peakTargetCenter.toFixed(3)),
@@ -1271,7 +2027,7 @@
           } else if (state.sourceMode === 'test') {
             let diagnosis = '';
             if (maxTarget <= 0.001) {
-              diagnosis = `Testsignal vom Noise-Gate unterdrückt (testRaw=${telemetry.peakTestRaw.toFixed(3)} <= gate=${settings.gate.toFixed(2)})`;
+              diagnosis = `Testsignal vom Noise-Gate unterdrückt (testRaw=${telemetry.peakTestRaw.toFixed(3)} <= effGate=${dyn.gate.toFixed(2)})`;
             } else if (maxRendered < 0.05) {
               diagnosis = `Testsignal sehr schwach für LEDs (target=${maxTarget.toFixed(3)}, rendered=${maxRendered.toFixed(3)})`;
             } else {
@@ -1280,17 +2036,21 @@
 
             const modeLabel = settings.mode === 'freq' ? `test/fft-${settings.freqLayout}` : 'test/rms';
             const summary =
-              `${modeLabel} | testRaw=${telemetry.peakTestRaw.toFixed(3)}` +
-              ` | gate=${settings.gate.toFixed(2)} gain=${settings.gain.toFixed(1)}×` +
+              `${modeLabel} | auto=${autoPhase} intensity=${settings.intensity}%` +
+              ` | testRaw=${telemetry.peakTestRaw.toFixed(3)}` +
+              ` | effGate=${dyn.gate.toFixed(2)} effGain=${dyn.gain.toFixed(1)}×` +
               ` | target(L/C/R)=${telemetry.peakTargetLeft.toFixed(2)}/${telemetry.peakTargetCenter.toFixed(2)}/${telemetry.peakTargetRight.toFixed(2)}` +
               ` | led(L/C/R)=${telemetry.peakRenderedLeft.toFixed(2)}/${telemetry.peakRenderedCenter.toFixed(2)}/${telemetry.peakRenderedRight.toFixed(2)}` +
               ` | ${diagnosis}`;
 
             debugLog('Level', summary, {
               frames: telemetry.frames,
+              autoPhase,
+              intensity: settings.intensity,
               testRawPeak: Number(telemetry.peakTestRaw.toFixed(3)),
-              gate: settings.gate,
-              gain: settings.gain,
+              effGate: Number(dyn.gate.toFixed(4)),
+              effGain: Number(dyn.gain.toFixed(3)),
+              sideScale: Number(dyn.sideScale.toFixed(3)),
               litLeds: { left: litLeft, center: litCenter, right: litRight },
               diagnosis,
             });
@@ -1306,17 +2066,22 @@
           const dtMs = state.lastFrameTime ? Math.min(64, now - state.lastFrameTime) : 16.67;
           state.lastFrameTime = now;
 
-          const attackMs = state.prefersReducedMotion
-            ? Math.max(AUDIO_CONFIG.reducedMotionMinAttackMs, settings.attack)
-            : settings.attack;
-          const releaseMs = state.prefersReducedMotion
-            ? Math.max(AUDIO_CONFIG.reducedMotionMinReleaseMs, settings.release)
-            : settings.release;
           const targets = computeTargetLevels(dtMs / 1000);
+          const dyn = getEffectiveDynamics();
+          const attackMs = state.prefersReducedMotion
+            ? Math.max(AUDIO_CONFIG.reducedMotionMinAttackMs, dyn.attack)
+            : dyn.attack;
+          const releaseMs = state.prefersReducedMotion
+            ? Math.max(AUDIO_CONFIG.reducedMotionMinReleaseMs, dyn.release)
+            : dyn.release;
 
           state.levels.left = smoothValue(state.levels.left, targets.left, dtMs, attackMs, releaseMs);
           state.levels.center = smoothValue(state.levels.center, targets.center, dtMs, attackMs, releaseMs);
           state.levels.right = smoothValue(state.levels.right, targets.right, dtMs, attackMs, releaseMs);
+
+          if (settings.autoMode && state.sourceMode !== 'idle') {
+            syncAutoLiveUi(now, false);
+          }
 
           if (state.sourceMode !== 'idle') {
             telemetry.frames += 1;
@@ -1479,6 +2244,8 @@
 
           state.requestToken += 1;
           setSourceMode('idle', 'stream-ended');
+          autoState.phase = 'idle';
+          syncAutoControlsVisualState();
           updateButtons();
           await stopAudioStream();
           setStatus('error', 'Mikrofonverbindung wurde unterbrochen. Bitte Gerät prüfen und erneut starten.');
@@ -1555,6 +2322,8 @@
           const micActive = state.sourceMode === 'mic';
           const micRequesting = state.isRequestingMic;
           const testActive = state.sourceMode === 'test';
+          const autoActive = settings.autoMode;
+          const isCalibrating = autoActive && autoState.phase === 'calibrating';
 
           dom.btnMic.disabled = micRequesting;
           dom.btnMic.setAttribute('aria-busy', String(micRequesting));
@@ -1570,6 +2339,14 @@
           dom.btnTest.setAttribute('aria-pressed', String(testActive));
           dom.btnTest.textContent = testActive ? 'Testmodus stoppen' : 'Testmodus starten';
           dom.btnTest.classList.toggle('btn--active', testActive);
+
+          dom.btnAuto.setAttribute('aria-pressed', String(autoActive));
+          dom.btnAuto.textContent = autoActive ? 'Automatik: Ein' : 'Automatik starten';
+          dom.btnAuto.classList.toggle('btn--active', autoActive);
+
+          dom.btnRecalibrate.classList.toggle('btn--calibrating', isCalibrating);
+          dom.btnRecalibrate.textContent = isCalibrating ? 'Einmessen läuft …' : 'Neu einmessen';
+          dom.btnRecalibrate.setAttribute('aria-busy', String(isCalibrating));
 
           dom.btnDisplayMode.setAttribute('aria-pressed', String(state.displayMode));
           dom.btnDisplayMode.classList.toggle('btn--active', state.displayMode);
@@ -1762,12 +2539,16 @@
 
             refreshAudioDevices();
             startAnimationLoop();
-            setStatus(
-              'active',
-              usedFallbackDevice
-                ? 'Gewähltes Mikrofon nicht verfügbar – Standard-Mikrofon aktiv.'
-                : 'Mikrofon aktiv – die Voice Box reagiert lokal auf dein Audiosignal.',
-            );
+            if (settings.autoMode) {
+              startAutoCalibration(isDeviceSwitch ? 'mic-device-switch' : 'mic-started');
+            } else {
+              setStatus(
+                'active',
+                usedFallbackDevice
+                  ? 'Gewähltes Mikrofon nicht verfügbar – Standard-Mikrofon aktiv.'
+                  : 'Mikrofon aktiv – die Voice Box reagiert lokal auf dein Audiosignal.',
+              );
+            }
           } catch (err) {
             debugLog('Mic', 'Fehler beim Starten des Mikrofons', {
               name: err && err.name,
@@ -1819,6 +2600,8 @@
             debugLog('UI', 'Mikrofon wird per Benutzeraktion gestoppt');
             state.requestToken += 1;
             setSourceMode('idle', 'user-stop-mic');
+            autoState.phase = 'idle';
+            syncAutoControlsVisualState();
             updateButtons();
             await stopAudioStream();
             setStatus('idle', 'Mikrofon gestoppt. Bereit für einen neuen Start.');
@@ -1835,6 +2618,8 @@
           if (state.sourceMode === 'test') {
             debugLog('UI', 'Testmodus wird beendet');
             setSourceMode('idle', 'user-stop-test');
+            autoState.phase = 'idle';
+            syncAutoControlsVisualState();
             updateButtons();
             setStatus('idle', 'Testmodus beendet.');
             return;
@@ -1852,7 +2637,169 @@
           if (!document.hidden) {
             startAnimationLoop();
           }
-          setStatus('test', 'Lokaler Testmodus aktiv – synthetische Sprachhüllkurve läuft.');
+          if (settings.autoMode) {
+            startAutoCalibration('test-started');
+          } else {
+            setStatus('test', 'Lokaler Testmodus aktiv – synthetische Sprachhüllkurve läuft.');
+          }
+        }
+
+        function syncAutoControlsVisualState() {
+          const isAuto = settings.autoMode;
+          dom.groupGain.classList.toggle('control-group--auto', isAuto);
+          dom.groupGate.classList.toggle('control-group--auto', isAuto);
+          dom.groupAttack.classList.toggle('control-group--auto', isAuto);
+          dom.groupRelease.classList.toggle('control-group--auto', isAuto);
+        }
+
+        function syncAutoLiveUi(now, force = false) {
+          if (!force && now - autoState.lastUiUpdateMs < AUTO_CONFIG.uiUpdateIntervalMs) {
+            return;
+          }
+          autoState.lastUiUpdateMs = now;
+
+          if (!settings.autoMode) {
+            dom.valGain.textContent = `${settings.gain.toFixed(1)}×`;
+            dom.valGate.textContent = settings.gate.toFixed(2);
+            dom.valAttack.textContent = `${settings.attack} ms`;
+            dom.valRelease.textContent = `${settings.release} ms`;
+            return;
+          }
+
+          const dyn = getEffectiveDynamics();
+          const channel = getActiveAutoChannel();
+          dom.valGain.textContent = `Auto · ${dyn.gain.toFixed(1)}×`;
+          dom.valGate.textContent = `Auto · ${dyn.gate.toFixed(2)}`;
+          dom.valAttack.textContent = `Auto · ${dyn.attack} ms`;
+          dom.valRelease.textContent = `Auto · ${dyn.release} ms`;
+
+          const activeEl = document.activeElement;
+          if (activeEl !== dom.rangeGain) {
+            dom.rangeGain.value = String(sanitizeNumber(channel.baseGain, dom.rangeGain, DEFAULT_SETTINGS.gain));
+          }
+          if (activeEl !== dom.rangeGate) {
+            dom.rangeGate.value = String(sanitizeNumber(channel.baseGate, dom.rangeGate, DEFAULT_SETTINGS.gate));
+          }
+          if (activeEl !== dom.rangeAttack) {
+            dom.rangeAttack.value = String(sanitizeNumber(autoState.baseAttack, dom.rangeAttack, DEFAULT_SETTINGS.attack));
+          }
+          if (activeEl !== dom.rangeRelease) {
+            dom.rangeRelease.value = String(sanitizeNumber(autoState.baseRelease, dom.rangeRelease, DEFAULT_SETTINGS.release));
+          }
+        }
+
+        function adoptAutoToManual(changedKey) {
+          const channel = getActiveAutoChannel();
+
+          if (changedKey !== 'gain') {
+            const val = sanitizeNumber(channel.baseGain, dom.rangeGain, DEFAULT_SETTINGS.gain);
+            settings.gain = val;
+            dom.rangeGain.value = String(val);
+          }
+          if (changedKey !== 'gate') {
+            const val = sanitizeNumber(channel.baseGate, dom.rangeGate, DEFAULT_SETTINGS.gate);
+            settings.gate = val;
+            dom.rangeGate.value = String(val);
+          }
+          if (changedKey !== 'attack') {
+            const val = sanitizeNumber(autoState.baseAttack, dom.rangeAttack, DEFAULT_SETTINGS.attack);
+            settings.attack = val;
+            dom.rangeAttack.value = String(val);
+          }
+          if (changedKey !== 'release') {
+            const val = sanitizeNumber(autoState.baseRelease, dom.rangeRelease, DEFAULT_SETTINGS.release);
+            settings.release = val;
+            dom.rangeRelease.value = String(val);
+          }
+
+          settings.autoMode = false;
+          autoState.phase = 'idle';
+          autoState.pendingCalibration = false;
+
+          debugLog('Auto', 'Manuelle Feinabstimmung übernommen (Automatik pausiert)', {
+            changedKey,
+            gain: settings.gain,
+            gate: settings.gate,
+            attack: settings.attack,
+            release: settings.release,
+          });
+
+          syncAutoControlsVisualState();
+          syncAutoLiveUi(performance.now(), true);
+          updateButtons();
+          saveSettings();
+
+          const statusType = state.sourceMode === 'mic' ? 'active' : state.sourceMode === 'test' ? 'test' : 'idle';
+          setStatus(statusType, 'Manuelle Feinabstimmung übernommen (Automatik pausiert).');
+        }
+
+        function toggleAutoMode(reason = 'button') {
+          settings.autoMode = !settings.autoMode;
+          saveSettings();
+
+          debugLog('Auto', `Automatik-Modus -> ${settings.autoMode ? 'EIN' : 'AUS'}`, {
+            reason,
+            sourceMode: state.sourceMode,
+          });
+
+          syncAutoControlsVisualState();
+
+          if (settings.autoMode) {
+            if (state.sourceMode === 'mic' || state.sourceMode === 'test') {
+              startAutoCalibration(`auto-enabled:${reason}`);
+              return;
+            }
+            autoState.pendingCalibration = true;
+            syncAutoLiveUi(performance.now(), true);
+            updateButtons();
+            setStatus('idle', 'Automatik aktiviert – Anlernphase startet automatisch mit Mikrofon oder Testmodus.');
+            return;
+          }
+
+          autoState.phase = 'idle';
+          autoState.pendingCalibration = false;
+          syncAutoLiveUi(performance.now(), true);
+          updateButtons();
+
+          if (state.sourceMode === 'mic') {
+            setStatus('active', 'Mikrofon aktiv – Manuelle Steuerung.');
+          } else if (state.sourceMode === 'test') {
+            setStatus('test', 'Lokaler Testmodus aktiv – Manuelle Steuerung.');
+          } else {
+            setStatus('idle', 'Automatik deaktiviert – Manuelle Steuerung aktiv.');
+          }
+        }
+
+        function triggerRecalibration(reason = 'button') {
+          if (!settings.autoMode) {
+            settings.autoMode = true;
+            saveSettings();
+            debugLog('Auto', 'Automatik durch „Neu einmessen“ aktiviert', { reason });
+          }
+
+          syncAutoControlsVisualState();
+
+          if (state.sourceMode === 'mic' || state.sourceMode === 'test') {
+            startAutoCalibration(reason);
+            return;
+          }
+
+          resetAutoState();
+          autoState.pendingCalibration = true;
+          syncAutoLiveUi(performance.now(), true);
+          updateButtons();
+          debugLog('Auto', 'Anlernphase vorgemerkt (kein aktiver Audio-Stream)', { reason });
+          setStatus('idle', 'Anlernphase vorgemerkt – starte Mikrofon oder Testmodus zum sofortigen Einmessen.');
+        }
+
+        function updateCalibrationSummary() {
+          dom.valCalibDuration.textContent = `${settings.calibDurationSec.toFixed(1)} s`;
+          dom.valMinSpeech.textContent = `${settings.minSpeechSec.toFixed(1)} s`;
+          dom.valMaxWait.textContent = `${settings.maxWaitSec.toFixed(1)} s`;
+          dom.valSweetSpot.textContent = `${settings.targetSweetSpot} %`;
+          dom.valNoisePercentile.textContent = `P${settings.noisePercentile}`;
+          dom.valPeakPercentile.textContent = `P${settings.peakPercentile}`;
+          dom.calibrationSummaryMeta.textContent = `${settings.calibDurationSec.toFixed(1)} s · Sweet-Spot ${settings.targetSweetSpot} % · P${settings.noisePercentile} / P${settings.peakPercentile}`;
         }
 
         /* ===================================================================
@@ -1996,10 +2943,34 @@
             dom.selectProfile.value = parsed.profile;
           }
 
+          if (typeof parsed.autoMode === 'boolean') {
+            settings.autoMode = parsed.autoMode;
+          }
+
+          dom.rangeIntensity.value = String(sanitizeNumber(parsed.intensity, dom.rangeIntensity, DEFAULT_SETTINGS.intensity));
           dom.rangeGain.value = String(sanitizeNumber(parsed.gain, dom.rangeGain, DEFAULT_SETTINGS.gain));
           dom.rangeGate.value = String(sanitizeNumber(parsed.gate, dom.rangeGate, DEFAULT_SETTINGS.gate));
           dom.rangeAttack.value = String(sanitizeNumber(parsed.attack, dom.rangeAttack, DEFAULT_SETTINGS.attack));
           dom.rangeRelease.value = String(sanitizeNumber(parsed.release, dom.rangeRelease, DEFAULT_SETTINGS.release));
+
+          dom.rangeCalibDuration.value = String(
+            sanitizeNumber(parsed.calibDurationSec, dom.rangeCalibDuration, DEFAULT_SETTINGS.calibDurationSec),
+          );
+          dom.rangeMinSpeech.value = String(
+            sanitizeNumber(parsed.minSpeechSec, dom.rangeMinSpeech, DEFAULT_SETTINGS.minSpeechSec),
+          );
+          dom.rangeMaxWait.value = String(
+            sanitizeNumber(parsed.maxWaitSec, dom.rangeMaxWait, DEFAULT_SETTINGS.maxWaitSec),
+          );
+          dom.rangeSweetSpot.value = String(
+            sanitizeNumber(parsed.targetSweetSpot, dom.rangeSweetSpot, DEFAULT_SETTINGS.targetSweetSpot),
+          );
+          dom.rangeNoisePercentile.value = String(
+            sanitizeNumber(parsed.noisePercentile, dom.rangeNoisePercentile, DEFAULT_SETTINGS.noisePercentile),
+          );
+          dom.rangePeakPercentile.value = String(
+            sanitizeNumber(parsed.peakPercentile, dom.rangePeakPercentile, DEFAULT_SETTINGS.peakPercentile),
+          );
 
           if (typeof parsed.deviceId === 'string') {
             settings.deviceId = parsed.deviceId;
@@ -2024,13 +2995,22 @@
           dom.selectFreqLayout.value = DEFAULT_SETTINGS.freqLayout;
           dom.selectAlign.value = DEFAULT_SETTINGS.align;
           dom.selectProfile.value = DEFAULT_SETTINGS.profile;
+          settings.autoMode = DEFAULT_SETTINGS.autoMode;
+          dom.rangeIntensity.value = String(DEFAULT_SETTINGS.intensity);
           dom.rangeGain.value = String(DEFAULT_SETTINGS.gain);
           dom.rangeGate.value = String(DEFAULT_SETTINGS.gate);
           dom.rangeAttack.value = String(DEFAULT_SETTINGS.attack);
           dom.rangeRelease.value = String(DEFAULT_SETTINGS.release);
+          dom.rangeCalibDuration.value = String(DEFAULT_SETTINGS.calibDurationSec);
+          dom.rangeMinSpeech.value = String(DEFAULT_SETTINGS.minSpeechSec);
+          dom.rangeMaxWait.value = String(DEFAULT_SETTINGS.maxWaitSec);
+          dom.rangeSweetSpot.value = String(DEFAULT_SETTINGS.targetSweetSpot);
+          dom.rangeNoisePercentile.value = String(DEFAULT_SETTINGS.noisePercentile);
+          dom.rangePeakPercentile.value = String(DEFAULT_SETTINGS.peakPercentile);
           dom.selectMicDevice.value = DEFAULT_SETTINGS.deviceId;
           settings.deviceId = DEFAULT_SETTINGS.deviceId;
           state.delayedSideLevel = 0;
+          resetAutoState();
 
           try {
             window.localStorage.removeItem(STORAGE_KEY);
@@ -2039,12 +3019,18 @@
           }
 
           syncUiFromControls();
+          updateButtons();
 
           if (state.sourceMode === 'mic' && hadSpecificDevice) {
             await startMicrophone(true);
-            if (state.sourceMode === 'mic') {
+            if (state.sourceMode === 'mic' && !settings.autoMode) {
               setStatus('active', 'Einstellungen auf Standardwerte zurückgesetzt (Standard-Mikrofon aktiv).');
             }
+            return;
+          }
+
+          if ((state.sourceMode === 'mic' || state.sourceMode === 'test') && settings.autoMode) {
+            startAutoCalibration('reset');
             return;
           }
 
@@ -2074,10 +3060,17 @@
           settings.freqLayout = dom.selectFreqLayout.value;
           settings.align = dom.selectAlign.value;
           settings.profile = dom.selectProfile.value;
+          settings.intensity = readNumericControl(dom.rangeIntensity, settings.intensity);
           settings.gain = readNumericControl(dom.rangeGain, settings.gain);
           settings.gate = readNumericControl(dom.rangeGate, settings.gate);
           settings.attack = readNumericControl(dom.rangeAttack, settings.attack);
           settings.release = readNumericControl(dom.rangeRelease, settings.release);
+          settings.calibDurationSec = readNumericControl(dom.rangeCalibDuration, settings.calibDurationSec);
+          settings.minSpeechSec = readNumericControl(dom.rangeMinSpeech, settings.minSpeechSec);
+          settings.maxWaitSec = readNumericControl(dom.rangeMaxWait, settings.maxWaitSec);
+          settings.targetSweetSpot = readNumericControl(dom.rangeSweetSpot, settings.targetSweetSpot);
+          settings.noisePercentile = readNumericControl(dom.rangeNoisePercentile, settings.noisePercentile);
+          settings.peakPercentile = readNumericControl(dom.rangePeakPercentile, settings.peakPercentile);
 
           if (Array.from(dom.selectMicDevice.options).some((opt) => opt.value === settings.deviceId)) {
             dom.selectMicDevice.value = settings.deviceId;
@@ -2086,10 +3079,10 @@
           dom.selectFreqLayout.disabled = settings.mode !== 'freq';
           dom.ledMatrix.dataset.align = settings.align;
           applyProfile(settings.profile);
-          dom.valGain.textContent = `${settings.gain.toFixed(1)}×`;
-          dom.valGate.textContent = settings.gate.toFixed(2);
-          dom.valAttack.textContent = `${settings.attack} ms`;
-          dom.valRelease.textContent = `${settings.release} ms`;
+          dom.valIntensity.textContent = `${settings.intensity} %`;
+          updateCalibrationSummary();
+          syncAutoControlsVisualState();
+          syncAutoLiveUi(performance.now(), true);
         }
 
         function isInteractiveShortcutTarget(target) {
@@ -2110,6 +3103,18 @@
 
           dom.btnTest.addEventListener('click', () => {
             toggleTestMode();
+          });
+
+          dom.btnAuto.addEventListener('click', () => {
+            toggleAutoMode('button');
+          });
+
+          dom.btnRecalibrate.addEventListener('click', () => {
+            triggerRecalibration('button');
+          });
+
+          dom.btnRecalibrateInline.addEventListener('click', () => {
+            triggerRecalibration('calibration-panel');
           });
 
           dom.btnDisplayMode.addEventListener('click', () => {
@@ -2147,6 +3152,9 @@
             dom.selectFreqLayout.disabled = settings.mode !== 'freq';
             state.delayedSideLevel = 0;
             resetTelemetryWindow(0);
+            if (settings.autoMode) {
+              syncAutoLiveUi(performance.now(), true);
+            }
             debugLog('Settings', `Reaktions-Modus geändert -> ${settings.mode}`);
             saveSettings();
           });
@@ -2171,8 +3179,30 @@
             saveSettings();
           });
 
+          dom.rangeIntensity.addEventListener('input', () => {
+            settings.intensity = readNumericControl(dom.rangeIntensity, settings.intensity);
+            dom.valIntensity.textContent = `${settings.intensity} %`;
+            if (settings.autoMode) {
+              syncAutoLiveUi(performance.now(), true);
+            }
+            saveSettings();
+          });
+          dom.rangeIntensity.addEventListener('change', () => {
+            const dyn = getEffectiveDynamics();
+            debugLog('Settings', `Intensität geändert -> ${settings.intensity} %`, {
+              effGate: Number(dyn.gate.toFixed(4)),
+              effGain: Number(dyn.gain.toFixed(3)),
+              effRelease: dyn.release,
+              sideScale: Number(dyn.sideScale.toFixed(3)),
+            });
+          });
+
           dom.rangeGain.addEventListener('input', () => {
             settings.gain = readNumericControl(dom.rangeGain, settings.gain);
+            if (settings.autoMode) {
+              adoptAutoToManual('gain');
+              return;
+            }
             dom.valGain.textContent = `${settings.gain.toFixed(1)}×`;
             saveSettings();
           });
@@ -2182,6 +3212,10 @@
 
           dom.rangeGate.addEventListener('input', () => {
             settings.gate = readNumericControl(dom.rangeGate, settings.gate);
+            if (settings.autoMode) {
+              adoptAutoToManual('gate');
+              return;
+            }
             dom.valGate.textContent = settings.gate.toFixed(2);
             saveSettings();
           });
@@ -2192,6 +3226,10 @@
 
           dom.rangeAttack.addEventListener('input', () => {
             settings.attack = readNumericControl(dom.rangeAttack, settings.attack);
+            if (settings.autoMode) {
+              adoptAutoToManual('attack');
+              return;
+            }
             dom.valAttack.textContent = `${settings.attack} ms`;
             saveSettings();
           });
@@ -2201,12 +3239,35 @@
 
           dom.rangeRelease.addEventListener('input', () => {
             settings.release = readNumericControl(dom.rangeRelease, settings.release);
+            if (settings.autoMode) {
+              adoptAutoToManual('release');
+              return;
+            }
             dom.valRelease.textContent = `${settings.release} ms`;
             saveSettings();
           });
           dom.rangeRelease.addEventListener('change', () => {
             debugLog('Settings', `Release geändert -> ${settings.release} ms`);
           });
+
+          // Einstellbare Parameter der Anlernphase
+          const bindCalibrationRange = (inputEl, key, label) => {
+            inputEl.addEventListener('input', () => {
+              settings[key] = readNumericControl(inputEl, settings[key]);
+              updateCalibrationSummary();
+              saveSettings();
+            });
+            inputEl.addEventListener('change', () => {
+              debugLog('Auto', `Anlernphase-Parameter geändert: ${label} -> ${settings[key]}`);
+            });
+          };
+
+          bindCalibrationRange(dom.rangeCalibDuration, 'calibDurationSec', 'Anlerndauer (s)');
+          bindCalibrationRange(dom.rangeMinSpeech, 'minSpeechSec', 'Min. Sprachzeit (s)');
+          bindCalibrationRange(dom.rangeMaxWait, 'maxWaitSec', 'Max. Wartezeit (s)');
+          bindCalibrationRange(dom.rangeSweetSpot, 'targetSweetSpot', 'Sweet-Spot (%)');
+          bindCalibrationRange(dom.rangeNoisePercentile, 'noisePercentile', 'Rausch-Perzentil');
+          bindCalibrationRange(dom.rangePeakPercentile, 'peakPercentile', 'Sprach-Perzentil');
 
           // Schwebende Steuerung im Display-Modus bei Mausbewegung oder Touch anzeigen
           window.addEventListener('pointermove', showDisplayBarTemporarily, { passive: true });
@@ -2217,7 +3278,7 @@
             updateFullscreenButton();
           });
 
-          // Tastenkürzel: F (Display-Modus), Esc (Display-Modus verlassen), M (Mikrofon), T (Testmodus)
+          // Tastenkürzel: F (Display-Modus), Esc (Display-Modus verlassen), M (Mikrofon), T (Testmodus), A (Automatik), R (Neu einmessen)
           window.addEventListener('keydown', (event) => {
             if (event.ctrlKey || event.metaKey || event.altKey) {
               return;
@@ -2249,6 +3310,14 @@
               event.preventDefault();
               debugLog('UI', 'Tastenkürzel T -> Testmodus umschalten');
               toggleTestMode();
+            } else if (key === 'a') {
+              event.preventDefault();
+              debugLog('UI', 'Tastenkürzel A -> Automatik umschalten');
+              toggleAutoMode('shortcut-a');
+            } else if (key === 'r') {
+              event.preventDefault();
+              debugLog('UI', 'Tastenkürzel R -> Neu einmessen');
+              triggerRecalibration('shortcut-r');
             }
           });
 
@@ -2302,6 +3371,7 @@
             debugLog('Lifecycle', 'pagehide – bereinige Ressourcen');
             state.requestToken += 1;
             state.isRequestingMic = false;
+            autoState.phase = 'idle';
             stopAnimationLoop();
             clearDisplayBarTimer();
 
@@ -2334,6 +3404,7 @@
           prefersReducedMotion: state.prefersReducedMotion,
           standbyDim: state.standbyDim,
           audioConfig: AUDIO_CONFIG,
+          autoConfig: AUTO_CONFIG,
           settings: { ...settings },
           debugControlHint: 'Debug-Logging steuerbar über window.__kittDebug.enabled / window.__kittDebug.levelIntervalMs',
         });
