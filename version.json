@@ -1,0 +1,12 @@
+{
+  "version": "0.1.0-dev.2+17fae37",
+  "displayVersion": "v0.1.0-dev.2",
+  "baseVersion": "0.1.0",
+  "channel": "dev",
+  "commitCount": 2,
+  "commitSha": "17fae37",
+  "commitFullSha": "17fae37f11bccf718a96e3a3d8be4d9db2cf9ba6",
+  "commitDate": "2026-12-27T18:33:41+01:00",
+  "branch": "main",
+  "repository": "KoljaL/KITT-VoiceBox"
+}

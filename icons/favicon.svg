@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="K.I.T.T. Voice Box">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="54%">
+      <stop offset="0%" stop-color="#4e0e09" />
+      <stop offset="58%" stop-color="#1a0403" />
+      <stop offset="100%" stop-color="#050505" />
+    </radialGradient>
+    <linearGradient id="ledOff" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#280705" />
+      <stop offset="50%" stop-color="#3f0e0a" />
+      <stop offset="100%" stop-color="#280705" />
+    </linearGradient>
+    <linearGradient id="ledOn" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d92f1c" />
+      <stop offset="25%" stop-color="#ff4e36" />
+      <stop offset="50%" stop-color="#ff8568" />
+      <stop offset="75%" stop-color="#ff4e36" />
+      <stop offset="100%" stop-color="#d92f1c" />
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.4" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <style>
+    .c0 { animation: kitt-c0 2.4s ease-in-out infinite; }
+    .c1 { animation: kitt-c1 2.4s ease-in-out infinite; }
+    .c2 { animation: kitt-c2 2.4s ease-in-out infinite; }
+    .c3 { animation: kitt-c3 2.4s ease-in-out infinite; }
+    .s0 { animation: kitt-s0 2.4s ease-in-out infinite; }
+    .s1 { animation: kitt-s1 2.4s ease-in-out infinite; }
+    .s2 { animation: kitt-s2 2.4s ease-in-out infinite; }
+
+    @keyframes kitt-c0 {
+      0%, 100% { opacity: 0.92; }
+      18%, 45%, 72% { opacity: 1; }
+      32%, 88% { opacity: 0.55; }
+    }
+    @keyframes kitt-c1 {
+      0%, 100% { opacity: 0.65; }
+      15%, 44%, 70% { opacity: 1; }
+      32%, 88% { opacity: 0.14; }
+    }
+    @keyframes kitt-c2 {
+      0%, 30%, 58%, 85%, 100% { opacity: 0.1; }
+      16%, 45% { opacity: 0.96; }
+      72% { opacity: 0.78; }
+    }
+    @keyframes kitt-c3 {
+      0%, 12%, 28%, 40%, 56%, 100% { opacity: 0.06; }
+      18% { opacity: 0.85; }
+      46% { opacity: 0.98; }
+    }
+    @keyframes kitt-s0 {
+      0%, 100% { opacity: 0.75; }
+      20%, 48%, 74% { opacity: 0.98; }
+      34%, 90% { opacity: 0.18; }
+    }
+    @keyframes kitt-s1 {
+      0%, 32%, 60%, 88%, 100% { opacity: 0.08; }
+      20%, 48% { opacity: 0.9; }
+      75% { opacity: 0.65; }
+    }
+    @keyframes kitt-s2 {
+      0%, 15%, 30%, 42%, 58%, 100% { opacity: 0.05; }
+      21% { opacity: 0.55; }
+      49% { opacity: 0.82; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .c0, .c1, .c2, .c3, .s0, .s1, .s2 { animation: none; }
+      .c0, .c1, .s0 { opacity: 1; }
+      .c2, .s1 { opacity: 0.78; }
+      .c3, .s2 { opacity: 0.16; }
+    }
+  </style>
+
+  <!-- Dunkler Hintergrund & Bezel -->
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="url(#bgGlow)" stroke="#241514" stroke-width="2" />
+
+  <!-- Statische Inaktiv-Schicht aller 17 LED-Segmente (5 / 7 / 5) -->
+  <g fill="url(#ledOff)">
+    <!-- Links -->
+    <rect x="8" y="13.5" width="13" height="5" rx="1.5" />
+    <rect x="8" y="21.5" width="13" height="5" rx="1.5" />
+    <rect x="8" y="29.5" width="13" height="5" rx="1.5" />
+    <rect x="8" y="37.5" width="13" height="5" rx="1.5" />
+    <rect x="8" y="45.5" width="13" height="5" rx="1.5" />
+    <!-- Mitte -->
+    <rect x="24.5" y="5.5" width="15" height="5" rx="1.5" />
+    <rect x="24.5" y="13.5" width="15" height="5" rx="1.5" />
+    <rect x="24.5" y="21.5" width="15" height="5" rx="1.5" />
+    <rect x="24.5" y="29.5" width="15" height="5" rx="1.5" />
+    <rect x="24.5" y="37.5" width="15" height="5" rx="1.5" />
+    <rect x="24.5" y="45.5" width="15" height="5" rx="1.5" />
+    <rect x="24.5" y="53.5" width="15" height="5" rx="1.5" />
+    <!-- Rechts -->
+    <rect x="43" y="13.5" width="13" height="5" rx="1.5" />
+    <rect x="43" y="21.5" width="13" height="5" rx="1.5" />
+    <rect x="43" y="29.5" width="13" height="5" rx="1.5" />
+    <rect x="43" y="37.5" width="13" height="5" rx="1.5" />
+    <rect x="43" y="45.5" width="13" height="5" rx="1.5" />
+  </g>
+
+  <!-- Aktive Leuchtschicht (symmetrisch animiert) -->
+  <g fill="url(#ledOn)" filter="url(#glow)">
+    <!-- Links -->
+    <rect class="s2" x="8" y="13.5" width="13" height="5" rx="1.5" opacity="0.18" />
+    <rect class="s1" x="8" y="21.5" width="13" height="5" rx="1.5" opacity="0.82" />
+    <rect class="s0" x="8" y="29.5" width="13" height="5" rx="1.5" opacity="1" />
+    <rect class="s1" x="8" y="37.5" width="13" height="5" rx="1.5" opacity="0.82" />
+    <rect class="s2" x="8" y="45.5" width="13" height="5" rx="1.5" opacity="0.18" />
+    <!-- Mitte -->
+    <rect class="c3" x="24.5" y="5.5" width="15" height="5" rx="1.5" opacity="0.18" />
+    <rect class="c2" x="24.5" y="13.5" width="15" height="5" rx="1.5" opacity="0.85" />
+    <rect class="c1" x="24.5" y="21.5" width="15" height="5" rx="1.5" opacity="1" />
+    <rect class="c0" x="24.5" y="29.5" width="15" height="5" rx="1.5" opacity="1" />
+    <rect class="c1" x="24.5" y="37.5" width="15" height="5" rx="1.5" opacity="1" />
+    <rect class="c2" x="24.5" y="45.5" width="15" height="5" rx="1.5" opacity="0.85" />
+    <rect class="c3" x="24.5" y="53.5" width="15" height="5" rx="1.5" opacity="0.18" />
+    <!-- Rechts -->
+    <rect class="s2" x="43" y="13.5" width="13" height="5" rx="1.5" opacity="0.18" />
+    <rect class="s1" x="43" y="21.5" width="13" height="5" rx="1.5" opacity="0.82" />
+    <rect class="s0" x="43" y="29.5" width="13" height="5" rx="1.5" opacity="1" />
+    <rect class="s1" x="43" y="37.5" width="13" height="5" rx="1.5" opacity="0.82" />
+    <rect class="s2" x="43" y="45.5" width="13" height="5" rx="1.5" opacity="0.18" />
+  </g>
+</svg>

@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="K.I.T.T. Voice Box Maskable Icon">
+  <defs>
+    <radialGradient id="bezelBg" cx="50%" cy="50%" r="58%">
+      <stop offset="0%" stop-color="#470c08" />
+      <stop offset="52%" stop-color="#1e0403" />
+      <stop offset="100%" stop-color="#0b0202" />
+    </radialGradient>
+    <radialGradient id="outerAura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff3b24" stop-opacity="0.22" />
+      <stop offset="65%" stop-color="#8c1208" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#050505" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="glassSheen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.09" />
+      <stop offset="35%" stop-color="#ffffff" stop-opacity="0.02" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.26" />
+    </linearGradient>
+    <linearGradient id="ledOff" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2a0806" />
+      <stop offset="50%" stop-color="#3f0e0a" />
+      <stop offset="100%" stop-color="#2a0806" />
+    </linearGradient>
+    <linearGradient id="ledOn" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d92f1c" />
+      <stop offset="22%" stop-color="#ff4e36" />
+      <stop offset="50%" stop-color="#ff8367" />
+      <stop offset="78%" stop-color="#ff4e36" />
+      <stop offset="100%" stop-color="#d92f1c" />
+    </linearGradient>
+    <filter id="ledGlow" x="-35%" y="-70%" width="170%" height="240%">
+      <feGaussianBlur stdDeviation="7" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Vollflächiger dunkler Hintergrund für Android Adaptive Icons & iOS Home Screen -->
+  <rect x="0" y="0" width="512" height="512" fill="#050505" />
+  <circle cx="256" cy="256" r="240" fill="url(#outerAura)" />
+
+  <!-- VoiceBox komplett innerhalb der 80%-Safe-Zone (skaliert 0.72 um 256,256) -->
+  <g transform="translate(256 256) scale(0.72) translate(-256 -256)">
+    <rect x="52" y="36" width="408" height="440" rx="48" fill="url(#bezelBg)" stroke="#26262c" stroke-width="7" />
+    <rect x="58" y="42" width="396" height="428" rx="42" fill="none" stroke="#ff6e5a" stroke-opacity="0.1" stroke-width="2" />
+
+    <!-- Inaktive Segmente -->
+    <g fill="url(#ledOff)">
+      <!-- Links (9) -->
+      <rect x="110" y="135" width="74" height="18" rx="5" />
+      <rect x="110" y="163" width="74" height="18" rx="5" />
+      <rect x="110" y="191" width="74" height="18" rx="5" />
+      <rect x="110" y="219" width="74" height="18" rx="5" />
+      <rect x="110" y="247" width="74" height="18" rx="5" />
+      <rect x="110" y="275" width="74" height="18" rx="5" />
+      <rect x="110" y="303" width="74" height="18" rx="5" />
+      <rect x="110" y="331" width="74" height="18" rx="5" />
+      <rect x="110" y="359" width="74" height="18" rx="5" />
+      <!-- Mitte (13) -->
+      <rect x="210" y="79" width="92" height="18" rx="5" />
+      <rect x="210" y="107" width="92" height="18" rx="5" />
+      <rect x="210" y="135" width="92" height="18" rx="5" />
+      <rect x="210" y="163" width="92" height="18" rx="5" />
+      <rect x="210" y="191" width="92" height="18" rx="5" />
+      <rect x="210" y="219" width="92" height="18" rx="5" />
+      <rect x="210" y="247" width="92" height="18" rx="5" />
+      <rect x="210" y="275" width="92" height="18" rx="5" />
+      <rect x="210" y="303" width="92" height="18" rx="5" />
+      <rect x="210" y="331" width="92" height="18" rx="5" />
+      <rect x="210" y="359" width="92" height="18" rx="5" />
+      <rect x="210" y="387" width="92" height="18" rx="5" />
+      <rect x="210" y="415" width="92" height="18" rx="5" />
+      <!-- Rechts (9) -->
+      <rect x="328" y="135" width="74" height="18" rx="5" />
+      <rect x="328" y="163" width="74" height="18" rx="5" />
+      <rect x="328" y="191" width="74" height="18" rx="5" />
+      <rect x="328" y="219" width="74" height="18" rx="5" />
+      <rect x="328" y="247" width="74" height="18" rx="5" />
+      <rect x="328" y="275" width="74" height="18" rx="5" />
+      <rect x="328" y="303" width="74" height="18" rx="5" />
+      <rect x="328" y="331" width="74" height="18" rx="5" />
+      <rect x="328" y="359" width="74" height="18" rx="5" />
+    </g>
+
+    <!-- Aktive Segmente -->
+    <g fill="url(#ledOn)" filter="url(#ledGlow)">
+      <rect x="110" y="163" width="74" height="18" rx="5" opacity="0.32" />
+      <rect x="110" y="191" width="74" height="18" rx="5" opacity="0.92" />
+      <rect x="110" y="219" width="74" height="18" rx="5" opacity="1" />
+      <rect x="110" y="247" width="74" height="18" rx="5" opacity="1" />
+      <rect x="110" y="275" width="74" height="18" rx="5" opacity="1" />
+      <rect x="110" y="303" width="74" height="18" rx="5" opacity="0.92" />
+      <rect x="110" y="331" width="74" height="18" rx="5" opacity="0.32" />
+
+      <rect x="210" y="107" width="92" height="18" rx="5" opacity="0.35" />
+      <rect x="210" y="135" width="92" height="18" rx="5" opacity="0.95" />
+      <rect x="210" y="163" width="92" height="18" rx="5" opacity="1" />
+      <rect x="210" y="191" width="92" height="18" rx="5" opacity="1" />
+      <rect x="210" y="219" width="92" height="18" rx="5" opacity="1" />
+      <rect x="210" y="247" width="92" height="18" rx="5" opacity="1" />
+      <rect x="210" y="275" width="92" height="18" rx="5" opacity="1" />
+      <rect x="210" y="303" width="92" height="18" rx="5" opacity="1" />
+      <rect x="210" y="331" width="92" height="18" rx="5" opacity="1" />
+      <rect x="210" y="359" width="92" height="18" rx="5" opacity="0.95" />
+      <rect x="210" y="387" width="92" height="18" rx="5" opacity="0.35" />
+
+      <rect x="328" y="163" width="74" height="18" rx="5" opacity="0.32" />
+      <rect x="328" y="191" width="74" height="18" rx="5" opacity="0.92" />
+      <rect x="328" y="219" width="74" height="18" rx="5" opacity="1" />
+      <rect x="328" y="247" width="74" height="18" rx="5" opacity="1" />
+      <rect x="328" y="275" width="74" height="18" rx="5" opacity="1" />
+      <rect x="328" y="303" width="74" height="18" rx="5" opacity="0.92" />
+      <rect x="328" y="331" width="74" height="18" rx="5" opacity="0.32" />
+    </g>
+
+    <rect x="52" y="36" width="408" height="440" rx="48" fill="url(#glassSheen)" />
+  </g>
+</svg>

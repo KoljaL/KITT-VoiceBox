@@ -2,8 +2,24 @@
 <html lang="de">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>K.I.T.T. Voice Box – LED Display</title>
+    <meta
+      name="description"
+      content="Interaktive Nachbildung der K.I.T.T. Voice Box aus Knight Rider mit Echtzeit-Mikrofonanalyse, Automatik-Modus und Testmodus."
+    />
+    <meta name="theme-color" content="#050505" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="application-name" content="K.I.T.T. Voice Box" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="K.I.T.T. Voice" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" id="dynamicFavicon" type="image/svg+xml" href="./icons/favicon.svg" />
+    <link rel="alternate icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+    <link rel="mask-icon" href="./icons/icon-monochrome.svg" color="#e84632" />
     <style>
       /* =====================================================================
        Design-Variablen & Farb-/Glühprofile
@@ -84,7 +100,8 @@
         align-items: center;
         justify-content: center;
         gap: 28px;
-        padding: 28px 16px 36px;
+        padding: max(28px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+          max(44px, calc(36px + env(safe-area-inset-bottom))) max(16px, env(safe-area-inset-left));
         font-family:
           system-ui,
           -apple-system,
@@ -621,9 +638,60 @@
         }
       }
 
+      /* =====================================================================
+       Dezente Versions- & Commit-Datum-Anzeige unten rechts
+       ===================================================================== */
+      .build-meta {
+        position: fixed;
+        right: max(12px, env(safe-area-inset-right));
+        bottom: max(10px, env(safe-area-inset-bottom));
+        z-index: 10;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.7rem;
+        line-height: 1.3;
+        letter-spacing: 0.02em;
+        font-variant-numeric: tabular-nums;
+        color: rgba(154, 154, 166, 0.48);
+        background-color: rgba(5, 5, 5, 0.56);
+        border: 1px solid rgba(35, 35, 40, 0.44);
+        backdrop-filter: blur(4px);
+        transition:
+          color 0.2s ease,
+          border-color 0.2s ease,
+          opacity 0.2s ease;
+        user-select: text;
+      }
+
+      .build-meta[hidden] {
+        display: none;
+      }
+
+      .build-meta:hover {
+        color: rgba(232, 232, 236, 0.86);
+        border-color: rgba(232, 70, 50, 0.36);
+      }
+
+      .build-meta-sep {
+        opacity: 0.45;
+      }
+
+      body[data-display-mode='minimal'] .build-meta {
+        opacity: 0.22;
+      }
+
+      body[data-display-mode='minimal'] .build-meta:hover {
+        opacity: 0.8;
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .btn,
         .display-mode-bar,
+        .build-meta,
         .calibration-summary-title::before,
         body[data-display-mode='minimal'] .voice-box-bezel {
           transition: none;
@@ -657,6 +725,7 @@
             <button type="button" id="btnAuto" class="btn btn--active" aria-pressed="true" title="Automatik-Modus umschalten (A)">Automatik: Ein</button>
             <button type="button" id="btnRecalibrate" class="btn" title="Anlernphase erneut starten (R)">Neu einmessen</button>
             <button type="button" id="btnDisplayMode" class="btn" aria-pressed="false" title="Minimal-Ansicht umschalten (F)">Display-Modus</button>
+            <button type="button" id="btnInstallPwa" class="btn btn--subtle" hidden title="K.I.T.T. Voice Box als App auf diesem Gerät installieren">App installieren</button>
             <button type="button" id="btnReset" class="btn" title="Alle Einstellungen auf Standardwerte zurücksetzen">Zurücksetzen</button>
           </div>
         </div>
@@ -831,6 +900,13 @@
       <button type="button" id="btnFullscreen" class="btn btn--subtle" hidden>Vollbild</button>
     </div>
 
+    <!-- Dezente Anzeige für dynamische Dev-Version & Datum des letzten Commits -->
+    <aside class="build-meta" id="buildMeta" aria-label="Versions- und Build-Informationen" hidden>
+      <span id="buildVersion">dev</span>
+      <span class="build-meta-sep" aria-hidden="true">·</span>
+      <time id="buildCommitDate"></time>
+    </aside>
+
     <script>
       (() => {
         'use strict';
@@ -946,10 +1022,15 @@
           btnRecalibrate: document.getElementById('btnRecalibrate'),
           btnRecalibrateInline: document.getElementById('btnRecalibrateInline'),
           btnDisplayMode: document.getElementById('btnDisplayMode'),
+          btnInstallPwa: document.getElementById('btnInstallPwa'),
           btnReset: document.getElementById('btnReset'),
           displayModeBar: document.getElementById('displayModeBar'),
           btnExitDisplayMode: document.getElementById('btnExitDisplayMode'),
           btnFullscreen: document.getElementById('btnFullscreen'),
+          buildMeta: document.getElementById('buildMeta'),
+          buildVersion: document.getElementById('buildVersion'),
+          buildCommitDate: document.getElementById('buildCommitDate'),
+          dynamicFavicon: document.getElementById('dynamicFavicon'),
           selectMicDevice: document.getElementById('selectMicDevice'),
           selectMode: document.getElementById('selectMode'),
           selectFreqLayout: document.getElementById('selectFreqLayout'),
@@ -2095,6 +2176,7 @@
           }
 
           renderAll(state.standbyDim);
+          updateAnimatedFavicon(now);
           state.rafId = requestAnimationFrame(animationLoop);
         }
 
@@ -3334,6 +3416,9 @@
             const handleReducedMotionChange = (event) => {
               state.prefersReducedMotion = event.matches;
               debugLog('A11y', `prefers-reduced-motion -> ${state.prefersReducedMotion}`);
+              if (state.prefersReducedMotion) {
+                restoreStaticSvgFavicon();
+              }
             };
             if (typeof reducedMotionQuery.addEventListener === 'function') {
               reducedMotionQuery.addEventListener('change', handleReducedMotionChange);
@@ -3385,6 +3470,356 @@
         }
 
         /* ===================================================================
+         Animiertes Favicon (Live-Canvas für Chromium/Safari + SVG-Basis)
+         =================================================================== */
+        const FAVICON_SVG_HREF = './icons/favicon.svg';
+        const FAVICON_FRAME_INTERVAL_MS = 140;
+        const faviconState = {
+          canvas: null,
+          ctx: null,
+          lastUpdate: 0,
+          usingCanvas: false,
+        };
+
+        function restoreStaticSvgFavicon() {
+          if (!dom.dynamicFavicon || !faviconState.usingCanvas) {
+            return;
+          }
+          dom.dynamicFavicon.type = 'image/svg+xml';
+          dom.dynamicFavicon.href = FAVICON_SVG_HREF;
+          faviconState.usingCanvas = false;
+        }
+
+        function drawFaviconColumn(ctx, x, width, count, level, topY) {
+          const segH = 5;
+          const gap = 3;
+          const mid = (count - 1) / 2;
+          const maxSpan = Math.max(1, mid + 0.5);
+          const activeHalf = level * maxSpan;
+
+          for (let i = 0; i < count; i += 1) {
+            const y = topY + i * (segH + gap);
+            const dist = Math.abs(i - mid);
+            const active = Math.max(0, Math.min(1, activeHalf - dist + 0.55));
+            const brightness = Math.max(0.14, active);
+
+            ctx.fillStyle = '#2d0806';
+            ctx.beginPath();
+            ctx.roundRect(x, y, width, segH, 1.5);
+            ctx.fill();
+
+            if (brightness > 0.16) {
+              ctx.save();
+              ctx.globalAlpha = brightness;
+              const grad = ctx.createLinearGradient(x, 0, x + width, 0);
+              grad.addColorStop(0, '#d92f1c');
+              grad.addColorStop(0.5, '#ff8568');
+              grad.addColorStop(1, '#d92f1c');
+              ctx.fillStyle = grad;
+              ctx.shadowColor = 'rgba(255, 65, 40, 0.85)';
+              ctx.shadowBlur = 4;
+              ctx.beginPath();
+              ctx.roundRect(x, y, width, segH, 1.5);
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+        }
+
+        function updateAnimatedFavicon(now) {
+          if (!dom.dynamicFavicon || document.hidden || state.prefersReducedMotion) {
+            return;
+          }
+          if (now - faviconState.lastUpdate < FAVICON_FRAME_INTERVAL_MS) {
+            return;
+          }
+          faviconState.lastUpdate = now;
+
+          if (!faviconState.canvas) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            if (!ctx || typeof ctx.roundRect !== 'function') {
+              return;
+            }
+            faviconState.canvas = canvas;
+            faviconState.ctx = ctx;
+          }
+
+          const ctx = faviconState.ctx;
+          ctx.clearRect(0, 0, 64, 64);
+
+          const bgGrad = ctx.createRadialGradient(32, 32, 4, 32, 32, 34);
+          bgGrad.addColorStop(0, '#4a0d08');
+          bgGrad.addColorStop(0.6, '#1a0403');
+          bgGrad.addColorStop(1, '#050505');
+          ctx.fillStyle = bgGrad;
+          ctx.strokeStyle = '#241514';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(1, 1, 62, 62, 14);
+          ctx.fill();
+          ctx.stroke();
+
+          let leftLevel;
+          let centerLevel;
+          let rightLevel;
+
+          if (state.sourceMode === 'mic' || state.sourceMode === 'test') {
+            leftLevel = Math.max(0.18, state.levels.left);
+            centerLevel = Math.max(0.24, state.levels.center);
+            rightLevel = Math.max(0.18, state.levels.right);
+          } else {
+            const t = now * 0.0026;
+            const pulse = 0.5 + 0.5 * Math.sin(t) * Math.sin(t * 0.55 + 0.4);
+            centerLevel = 0.24 + pulse * 0.56;
+            const sidePulse = 0.5 + 0.5 * Math.sin(t - 0.35) * Math.sin((t - 0.35) * 0.55 + 0.4);
+            leftLevel = 0.16 + sidePulse * 0.44;
+            rightLevel = leftLevel;
+          }
+
+          drawFaviconColumn(ctx, 8, 13, 5, leftLevel, 13.5);
+          drawFaviconColumn(ctx, 24.5, 15, 7, centerLevel, 5.5);
+          drawFaviconColumn(ctx, 43, 13, 5, rightLevel, 13.5);
+
+          try {
+            dom.dynamicFavicon.type = 'image/png';
+            dom.dynamicFavicon.href = faviconState.canvas.toDataURL('image/png');
+            faviconState.usingCanvas = true;
+          } catch {
+            restoreStaticSvgFavicon();
+          }
+        }
+
+        /* ===================================================================
+         PWA: Service Worker & Installations-Dialog
+         =================================================================== */
+        let deferredInstallPrompt = null;
+
+        function isStandaloneDisplayMode() {
+          return Boolean(
+            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+              window.navigator.standalone === true
+          );
+        }
+
+        function initPwa() {
+          const isHttp = window.location.protocol === 'https:' || window.location.protocol === 'http:';
+
+          if (isHttp && 'serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+              navigator.serviceWorker
+                .register('./sw.js', { scope: './', updateViaCache: 'none' })
+                .then((registration) => {
+                  debugLog('PWA', 'Service Worker registriert', { scope: registration.scope });
+                })
+                .catch((error) => {
+                  debugLog('PWA', 'Service-Worker-Registrierung fehlgeschlagen', {
+                    message: error && error.message ? error.message : String(error),
+                  });
+                });
+            });
+          }
+
+          if (!dom.btnInstallPwa || isStandaloneDisplayMode()) {
+            return;
+          }
+
+          window.addEventListener('beforeinstallprompt', (event) => {
+            event.preventDefault();
+            deferredInstallPrompt = event;
+            dom.btnInstallPwa.hidden = false;
+            debugLog('PWA', 'beforeinstallprompt erkannt – Installations-Button eingeblendet');
+          });
+
+          dom.btnInstallPwa.addEventListener('click', async () => {
+            if (!deferredInstallPrompt) {
+              return;
+            }
+            const promptEvent = deferredInstallPrompt;
+            deferredInstallPrompt = null;
+            dom.btnInstallPwa.hidden = true;
+            try {
+              await promptEvent.prompt();
+              const choice = await promptEvent.userChoice;
+              debugLog('PWA', `Installationsdialog Ergebnis: ${choice && choice.outcome ? choice.outcome : 'unknown'}`);
+            } catch (error) {
+              debugLog('PWA', 'Installationsdialog abgebrochen oder fehlgeschlagen', {
+                message: error && error.message ? error.message : String(error),
+              });
+            }
+          });
+
+          window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            dom.btnInstallPwa.hidden = true;
+            debugLog('PWA', 'App erfolgreich auf Gerät installiert');
+          });
+        }
+
+        /* ===================================================================
+         Dynamische Dev-Versionierung & dezentes Commit-Datum (unten rechts)
+         =================================================================== */
+        const GITHUB_COMMIT_CACHE_KEY = 'kitt-voicebox:github-commit:v1';
+        const GITHUB_COMMIT_CACHE_TTL_MS = 5 * 60 * 1000;
+
+        function formatCommitDate(isoString) {
+          if (!isoString) {
+            return '';
+          }
+          const date = new Date(isoString);
+          if (Number.isNaN(date.getTime())) {
+            return '';
+          }
+          try {
+            return new Intl.DateTimeFormat('de-DE', {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            }).format(date);
+          } catch {
+            return isoString.slice(0, 16).replace('T', ' ');
+          }
+        }
+
+        function detectGitHubRepoFromLocation() {
+          const host = window.location.hostname || '';
+          if (!host.endsWith('.github.io')) {
+            return '';
+          }
+          const owner = host.slice(0, -'.github.io'.length);
+          const segments = (window.location.pathname || '/').split('/').filter(Boolean);
+          const repo = segments.length > 0 ? segments[0] : `${owner}.github.io`;
+          return owner && repo ? `${owner}/${repo}` : '';
+        }
+
+        function renderBuildMeta(meta) {
+          if (!dom.buildMeta || !dom.buildVersion || !dom.buildCommitDate || !meta) {
+            return;
+          }
+
+          const displayVersion =
+            meta.displayVersion ||
+            (meta.version ? (meta.version.startsWith('v') ? meta.version : `v${meta.version}`) : 'dev');
+          const formattedDate = formatCommitDate(meta.commitDate);
+
+          dom.buildVersion.textContent = displayVersion;
+          if (formattedDate) {
+            dom.buildCommitDate.textContent = formattedDate;
+            dom.buildCommitDate.dateTime = meta.commitDate;
+            dom.buildCommitDate.hidden = false;
+          } else {
+            dom.buildCommitDate.textContent = '';
+            dom.buildCommitDate.hidden = true;
+          }
+
+          const tooltipParts = [];
+          if (meta.version) tooltipParts.push(`Version: ${meta.version}`);
+          if (meta.branch) tooltipParts.push(`Branch: ${meta.branch}`);
+          if (meta.commitSha) tooltipParts.push(`Commit: ${meta.commitSha}`);
+          if (formattedDate) tooltipParts.push(`Letzter Commit: ${formattedDate}`);
+          dom.buildMeta.title = tooltipParts.join(' · ');
+          dom.buildMeta.hidden = false;
+        }
+
+        async function fetchLatestGitHubCommit(repo, branch) {
+          if (!repo) {
+            return null;
+          }
+          try {
+            const rawCache = localStorage.getItem(GITHUB_COMMIT_CACHE_KEY);
+            if (rawCache) {
+              const cached = JSON.parse(rawCache);
+              if (
+                cached &&
+                cached.repo === repo &&
+                cached.branch === branch &&
+                Date.now() - cached.fetchedAt < GITHUB_COMMIT_CACHE_TTL_MS
+              ) {
+                return cached.data;
+              }
+            }
+          } catch {
+            // Ignoriere localStorage-Lesefehler
+          }
+
+          try {
+            const apiUrl = `https://api.github.com/repos/${repo}/commits/${encodeURIComponent(branch || 'main')}`;
+            const response = await fetch(apiUrl, {
+              headers: { Accept: 'application/vnd.github+json' },
+            });
+            if (!response.ok) {
+              return null;
+            }
+            const payload = await response.json();
+            const sha = typeof payload.sha === 'string' ? payload.sha.slice(0, 7) : '';
+            const commitDate =
+              (payload.commit && payload.commit.committer && payload.commit.committer.date) ||
+              (payload.commit && payload.commit.author && payload.commit.author.date) ||
+              '';
+            if (!sha && !commitDate) {
+              return null;
+            }
+            const data = { commitSha: sha, commitDate };
+            try {
+              localStorage.setItem(
+                GITHUB_COMMIT_CACHE_KEY,
+                JSON.stringify({ repo, branch, fetchedAt: Date.now(), data })
+              );
+            } catch {
+              // Ignoriere Speicherfehler
+            }
+            return data;
+          } catch {
+            return null;
+          }
+        }
+
+        async function initBuildMeta() {
+          const isHttp = window.location.protocol === 'https:' || window.location.protocol === 'http:';
+          let meta = null;
+
+          if (isHttp) {
+            try {
+              const response = await fetch('./version.json', { cache: 'no-store' });
+              if (response.ok) {
+                meta = await response.json();
+                renderBuildMeta(meta);
+                debugLog('Version', 'version.json geladen', meta);
+              }
+            } catch (error) {
+              debugLog('Version', 'version.json nicht erreichbar', {
+                message: error && error.message ? error.message : String(error),
+              });
+            }
+
+            // Auf GitHub Pages zusätzlich Live-Commit-Fallback prüfen (für Branch-Deployment ohne Actions)
+            const ghRepo = detectGitHubRepoFromLocation() || (meta && meta.repository) || '';
+            if (window.location.hostname && window.location.hostname.endsWith('.github.io') && ghRepo) {
+              const latest = await fetchLatestGitHubCommit(ghRepo, (meta && meta.branch) || 'main');
+              if (latest && latest.commitDate && (!meta || latest.commitSha !== meta.commitSha)) {
+                const base = (meta && meta.baseVersion) || '0.1.0';
+                const merged = {
+                  ...(meta || {}),
+                  baseVersion: base,
+                  channel: 'dev',
+                  commitSha: latest.commitSha,
+                  commitDate: latest.commitDate,
+                  version: `${base}-dev+${latest.commitSha}`,
+                  displayVersion: meta && meta.displayVersion ? `${meta.displayVersion} (${latest.commitSha})` : `v${base}-dev+${latest.commitSha}`,
+                  branch: (meta && meta.branch) || 'main',
+                };
+                renderBuildMeta(merged);
+                debugLog('Version', 'Live-Commit über GitHub API aktualisiert', merged);
+              }
+            }
+          }
+        }
+
+        /* ===================================================================
          Initialisierung
          =================================================================== */
         buildLedMatrix();
@@ -3396,6 +3831,8 @@
         refreshAudioDevices();
         renderAll(state.standbyDim);
         startAnimationLoop();
+        initPwa();
+        initBuildMeta();
 
         debugLog('Init', 'K.I.T.T. Voice Box initialisiert', {
           protocol: window.location.protocol,

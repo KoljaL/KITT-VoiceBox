@@ -154,6 +154,15 @@ Die Statusleiste unterhalb der Regler informiert live über den aktuellen Zustan
   - Unerwartet unterbrochener Mikrofonverbindung (`ended`-Event auf Audio-Tracks)
   - Sonstigen Initialisierungsfehlern
 
+### 7. PWA-Installation, animiertes Favicon & dynamische Dev-Versionierung
+
+- **Installierbare Progressive Web App (PWA):** Mit [manifest.webmanifest](./manifest.webmanifest), [sw.js](./sw.js) und Apple-/Android-Meta-Tags lässt sich die App auf iOS („Zum Home-Bildschirm“), Android, macOS und Windows speichern und im Standalone-Modus sowie offline nutzen. Unterstützende Browser blenden zusätzlich den Button **„App installieren“** ein.
+- **SVG-Iconset & animiertes Favicon:** Alle Icons basieren auf Vektor-Vorlagen der K.I.T.T.-VoiceBox auf dunklem Hintergrund ([icons/favicon.svg](./icons/favicon.svg), [icons/icon.svg](./icons/icon.svg), [icons/icon-maskable.svg](./icons/icon-maskable.svg), [icons/icon-monochrome.svg](./icons/icon-monochrome.svg)) samt gerenderten PNG-Fallbacks (`32 px`, `180 px`, `192 px`, `512 px`) für maximale Gerätekompatibilität. Das Favicon pulsiert animiert (reines CSS im SVG sowie Live-Canvas-Animation im Tab für Chromium/Safari, die bei aktivem Mikrofon/Testmodus direkt die VoiceBox spiegelt und `prefers-reduced-motion: reduce` respektiert).
+- **GitHub Pages & dynamische Dev-Versionierung:**
+  - Die Basisversion steht in [VERSION](./VERSION). Das Skript [scripts/update-version.mjs](./scripts/update-version.mjs) erzeugt daraus automatisch eine dynamische SemVer-Dev-Version im Format `<basis>-dev.<commitAnzahl>+<shortSha>` (z. B. `0.1.0-dev.2+17fae37`), schreibt [version.json](./version.json) inklusive ISO-Zeitstempel des letzten Commits und aktualisiert die Cache-Version in [sw.js](./sw.js).
+  - Der GitHub-Actions-Workflow [.github/workflows/deploy-pages.yml](./.github/workflows/deploy-pages.yml) baut und veröffentlicht die PWA bei jedem Push auf `main` automatisch auf GitHub Pages (alle Pfade sind relativ gehalten). In den Repository-Einstellungen unter *Settings → Pages* genügt als Quelle **„GitHub Actions“**.
+  - Unten rechts blendet die App dezent die aktuelle Dev-Version sowie das Datum des letzten Commits ein (bei Hosting über `*.github.io` zusätzlich mit leichtgewichtigem GitHub-API-Fallback, falls Pages klassisch direkt aus einem Branch statt über Actions ausgeliefert wird).
+
 ---
 
 ## Technische Dokumentation & Architektur
@@ -162,9 +171,26 @@ Die Statusleiste unterhalb der Regler informiert live über den aktuellen Zustan
 
 ```text
 KITT-VoiceBox/
-├── index.html              # Vollständige Anwendung (CSS, HTML, JavaScript in einer Datei)
-├── README.md               # Projektbeschreibung und Dokumentation
-└── IMPLEMENTATION_PLAN.md  # Phasenplan & Umsetzungsstatus
+├── index.html                          # Anwendung (CSS, HTML, JavaScript inkl. PWA- & Favicon-Integration)
+├── manifest.webmanifest                # Web-App-Manifest (relative Pfade für GitHub Pages)
+├── sw.js                               # Service Worker (Offline-Cache & dynamische Cache-Versionierung)
+├── version.json                        # Generierte Dev-Versions- & Commit-Metadaten
+├── VERSION                             # Basisversion für die dynamische Dev-Versionierung
+├── .nojekyll                           # Deaktiviert Jekyll-Verarbeitung auf GitHub Pages
+├── icons/                              # SVG-Iconset (VoiceBox auf dunklem Hintergrund) & PNG-Fallbacks
+│   ├── favicon.svg                     # Animiertes SVG-Favicon
+│   ├── icon.svg                        # Master-App-Icon (SVG)
+│   ├── icon-maskable.svg               # Maskable-Icon (SVG, 80%-Safe-Zone)
+│   ├── icon-monochrome.svg             # Monochromes Icon (Safari mask-icon / Android monochrome)
+│   └── *.png                           # Generierte PNG-Fallbacks (32, 180, 192, 512 px)
+├── scripts/
+│   ├── update-version.mjs              # Erzeugt version.json, aktualisiert sw.js & baut _site/
+│   └── generate-icons.sh               # Rendert PNG-Fallbacks aus den SVG-Vorlagen via rsvg-convert
+├── .github/workflows/
+│   └── deploy-pages.yml                # Automatisches GitHub-Pages-Deployment inkl. Dev-Versionierung
+├── README.md                           # Projektbeschreibung und Dokumentation
+├── IMPLEMENTATION_PLAN.md              # Phasenplan & Umsetzungsstatus
+└── IMPLEMATION_AUTOMATIC_MODE.md       # Spezifikation des Automatik-Modus
 ```
 
 ### Signal- und Render-Pipeline
